@@ -1,35 +1,15 @@
-x-backend-env: &backend-env
-  DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://afyacity:change_me_local_dev@postgres:5432/afyacity}
-  REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
-  CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
-  CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/1}
-  APP_ENV: ${APP_ENV:-development}
-  APP_VERSION: ${APP_VERSION:-0.1.0}
-  BACKEND_PORT: ${BACKEND_PORT:-8000}
-  SECRET_KEY: ${SECRET_KEY:-change_me_generate_with_openssl_rand_hex_32}
-  CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
-  PII_HASH_SALT: ${PII_HASH_SALT:-change_me_never_store_in_db}
-  FILE_ENCRYPTION_KEY: ${FILE_ENCRYPTION_KEY:-change_me_generate_fernet_key}
-  UPLOAD_STORAGE_DIR: ${UPLOAD_STORAGE_DIR:-/app/storage}
-  RAW_FILE_RETENTION_DAYS: ${RAW_FILE_RETENTION_DAYS:-30}
-  LLM_PROVIDER: ${LLM_PROVIDER:-mock}
-  LLM_MODEL: ${LLM_MODEL:-gpt-6}
-  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-
 services:
   postgres:
     image: postgis/postgis:16-3.4
     restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-afyacity}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_dev}
-      POSTGRES_DB: ${POSTGRES_DB:-afyacity}
+    env_file:
+      - .env
     ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:?Set POSTGRES_PORT in .env}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-afyacity} -d $${POSTGRES_DB:-afyacity}"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -42,7 +22,7 @@ services:
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:?Set REDIS_PORT in .env}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -59,11 +39,9 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     env_file:
-      - path: .env
-        required: false
-    environment: *backend-env
+      - .env
     ports:
-      - "${BACKEND_PORT:-8000}:8000"
+      - "${BACKEND_PORT:?Set BACKEND_PORT in .env}:8000"
     volumes:
       - ./backend:/app
       - ./storage:/app/storage
@@ -88,9 +66,7 @@ services:
     restart: unless-stopped
     command: ["celery", "-A", "app.worker.celery_app", "worker", "--loglevel=info"]
     env_file:
-      - path: .env
-        required: false
-    environment: *backend-env
+      - .env
     volumes:
       - ./backend:/app
       - ./storage:/app/storage
@@ -108,12 +84,9 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     env_file:
-      - path: .env
-        required: false
-    environment:
-      VITE_API_PROXY_TARGET: ${VITE_API_PROXY_TARGET:-http://backend:8000}
+      - .env
     ports:
-      - "${FRONTEND_PORT:-5173}:5173"
+      - "${FRONTEND_PORT:?Set FRONTEND_PORT in .env}:5173"
     volumes:
       - ./frontend:/app
       - /app/node_modules
