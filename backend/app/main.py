@@ -1,0 +1,34 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.v1.health import router as health_router
+from app.core.config import get_settings
+
+settings = get_settings()
+
+app = FastAPI(
+    title="AfyaCity AI API",
+    version=settings.app_version,
+    description="Early-warning antimicrobial resistance surveillance API for Mbeya City.",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(health_router, prefix="/api/v1")
+
+
+@app.get("/", tags=["root"])
+def read_root() -> dict[str, str]:
+    """Return basic API metadata and discovery links."""
+    return {
+        "service": "AfyaCity AI API",
+        "version": settings.app_version,
+        "health": "/api/v1/health",
+        "docs": "/docs",
+    }

@@ -1,0 +1,16 @@
+[project]
+name = "afyacity-backend"
+version = "0.1.0"
+description = "AfyaCity AI early-warning AMR surveillance backend"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
