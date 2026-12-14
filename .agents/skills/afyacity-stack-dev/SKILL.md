@@ -27,10 +27,12 @@ Covers local development and database migration safety for AfyaCity's 5-containe
 - When adding a new environment variable:
   1. Add it with a safe placeholder to `.env.example`.
   2. Add the typed field to `Settings` in `backend/app/core/config.py`.
-  3. Add the pass-through default to `x-backend-env` (or `frontend.environment`) in `docker-compose.yml`.
+  3. If the variable is a host port or Compose interpolation variable, reference it via `${VAR:?...}` in `docker-compose.yml` (services inherit all other values automatically via `env_file: [.env]` with zero fallback secrets/URLs).
   4. Instruct the user to populate the real value in their local `.env`.
 
 ### 2. Boot & Verify the Stack
+
+Copy `.env.example` to `.env` first (required by `docker-compose.yml`), and never run `docker compose config` without `--quiet` once real secrets are in `.env`.
 
 ```powershell
 docker compose up -d --build
