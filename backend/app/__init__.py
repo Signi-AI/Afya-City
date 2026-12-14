@@ -1,0 +1,1 @@
+"""AfyaCity AI backend package."""

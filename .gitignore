@@ -1,1 +1,48 @@
+# Environment & secrets
 .env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# Node / Frontend / Website
+node_modules/
+frontend/dist/
+website/dist/
+.vite/
+*.local
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Runtime storage & local databases
+storage/*
+!storage/.gitkeep
+*.db
+*.sqlite3
+
+# Internal non-public reference docs
+docs/other/
+
+# OS & editor artifacts
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+*.swo
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

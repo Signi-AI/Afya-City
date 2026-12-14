@@ -1,0 +1,44 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables and optional .env file."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_env: str = "development"
+    app_version: str = "0.1.0"
+    backend_port: int = 8000
+
+    database_url: str = "postgresql+psycopg://afyacity:change_me_local_dev@postgres:5432/afyacity"
+    redis_url: str = "redis://redis:6379/0"
+    celery_broker_url: str = "redis://redis:6379/0"
+    celery_result_backend: str = "redis://redis:6379/1"
+
+    secret_key: str = "change_me_generate_with_openssl_rand_hex_32"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    pii_hash_salt: str = "change_me_never_store_in_db"
+    file_encryption_key: str = "change_me_generate_fernet_key"
+    upload_storage_dir: str = "/app/storage"
+    raw_file_retention_days: int = 30
+
+    llm_provider: str = "mock"
+    llm_model: str = "gpt-6"
+    openai_api_key: str = ""
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return cached application settings instance."""
+    return Settings()
