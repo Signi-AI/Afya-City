@@ -19,7 +19,11 @@ def check_redis_health(redis_url: str) -> bool:
         return False
 
 
-@router.get("/health", response_model=HealthResponse)
+@router.get(
+    "/health",
+    response_model=HealthResponse,
+    responses={503: {"model": HealthResponse, "description": "Service degraded"}},
+)
 def get_health() -> HealthResponse | JSONResponse:
     """Return service, database, Redis, LLM config, and active report type status."""
     settings = get_settings()
