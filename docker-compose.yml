@@ -45,6 +45,7 @@ services:
     volumes:
       - ./backend:/app
       - ./storage:/app/storage
+      - ./fixtures:/app/fixtures:ro
     depends_on:
       postgres:
         condition: service_healthy
