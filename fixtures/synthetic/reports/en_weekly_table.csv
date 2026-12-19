@@ -1,0 +1,5 @@
+Facility,Patient Name,Phone,Lab No,Specimen,Organism,Antibiotic,Result,Specimen Date,Age Group,Sex,Patient Setting
+Mbeya Zonal Referral Hospital,Test Patient Alpha,+255700000101,SYN-MZRH-2026-001,Urine,Escherichia coli,Ciprofloxacin,R,2026-12-08,15-49,F,outpatient
+Mbeya Zonal Referral Hospital,Test Patient Beta,0700000102,SYN-MZRH-2026-002,Blood,Klebsiella pneumoniae,Ceftriaxone,R,2026-12-09,50+,M,inpatient
+Mbeya Regional Referral Hospital,Test Patient Gamma,+255600000103,SYN-MRRH-2026-003,Wound swab,Staphylococcus aureus,Cefoxitin,S,2026-12-10,5-14,F,outpatient
+Mbeya Regional Referral Hospital,Test Patient Delta,0600000104,SYN-MRRH-2026-004,Sputum,Pseudomonas aeruginosa,Gentamicin,I,2026-12-11,15-49,M,inpatient

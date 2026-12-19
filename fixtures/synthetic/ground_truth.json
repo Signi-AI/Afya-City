@@ -1,0 +1,495 @@
+{
+  "planted_pii": [
+    "+255600000103",
+    "+255600000701",
+    "+255700000101",
+    "+255700000201",
+    "+255700000301",
+    "+255700000401",
+    "+255700000501",
+    "0600000104",
+    "0600000203",
+    "0600000402",
+    "0700000102",
+    "0700000202",
+    "0700000302",
+    "0700000601",
+    "Fixture Person Lima",
+    "Fixture Person Mike",
+    "Mgonjwa Jaribio Nne",
+    "Mgonjwa Jaribio Tano",
+    "Mgonjwa Mfano Mbili",
+    "Mgonjwa Mfano Moja",
+    "Mgonjwa Mfano Tatu",
+    "SYN-IGA-2026-401",
+    "SYN-IYU-2026-103",
+    "SYN-IYU-2026-301",
+    "SYN-IYU-2026-302",
+    "SYN-MRRH-2026-003",
+    "SYN-MRRH-2026-004",
+    "SYN-MRRH-2026-601",
+    "SYN-MZRH-2026-001",
+    "SYN-MZRH-2026-002",
+    "SYN-RUA-2026-102",
+    "SYN-RUA-2026-201",
+    "SYN-RUA-2026-202",
+    "SYN-UYO-2026-101",
+    "SYN-UYO-2026-501",
+    "Sample Patient Echo",
+    "Sample Patient Foxtrot",
+    "Synthetic User November",
+    "Test Patient Alpha",
+    "Test Patient Beta",
+    "Test Patient Delta",
+    "Test Patient Gamma"
+  ],
+  "report_type": "amr_culture",
+  "reports": [
+    {
+      "filename": "en_weekly_table.csv",
+      "format": "csv",
+      "language": "en",
+      "planted_pii": [
+        {
+          "category": "person",
+          "value": "Test Patient Alpha"
+        },
+        {
+          "category": "phone",
+          "value": "+255700000101"
+        },
+        {
+          "category": "lab_number",
+          "value": "SYN-MZRH-2026-001"
+        },
+        {
+          "category": "person",
+          "value": "Test Patient Beta"
+        },
+        {
+          "category": "phone",
+          "value": "0700000102"
+        },
+        {
+          "category": "lab_number",
+          "value": "SYN-MZRH-2026-002"
+        },
+        {
+          "category": "person",
+          "value": "Test Patient Gamma"
+        },
+        {
+          "category": "phone",
+          "value": "+255600000103"
+        },
+        {
+          "category": "lab_number",
+          "value": "SYN-MRRH-2026-003"
+        },
+        {
+          "category": "person",
+          "value": "Test Patient Delta"
+        },
+        {
+          "category": "phone",
+          "value": "0600000104"
+        },
+        {
+          "category": "lab_number",
+          "value": "SYN-MRRH-2026-004"
+        }
+      ],
+      "records": [
+        {
+          "age_group": "15-49",
+          "antibiotic": "Ciprofloxacin",
+          "expected_flags": [],
+          "facility": "Mbeya Zonal Referral Hospital",
+          "lab_number_synthetic": "SYN-MZRH-2026-001",
+          "organism": "Escherichia coli",
+          "patient_setting": "outpatient",
+          "result": "R",
+          "sex": "F",
+          "specimen": "Urine",
+          "specimen_date": "2026-12-08"
+        },
+        {
+          "age_group": "50+",
+          "antibiotic": "Ceftriaxone",
+          "expected_flags": [],
+          "facility": "Mbeya Zonal Referral Hospital",
+          "lab_number_synthetic": "SYN-MZRH-2026-002",
+          "organism": "Klebsiella pneumoniae",
+          "patient_setting": "inpatient",
+          "result": "R",
+          "sex": "M",
+          "specimen": "Blood",
+          "specimen_date": "2026-12-09"
+        },
+        {
+          "age_group": "5-14",
+          "antibiotic": "Cefoxitin",
+          "expected_flags": [],
+          "facility": "Mbeya Regional Referral Hospital",
+          "lab_number_synthetic": "SYN-MRRH-2026-003",
+          "organism": "Staphylococcus aureus",
+          "patient_setting": "outpatient",
+          "result": "S",
+          "sex": "F",
+          "specimen": "Wound swab",
+          "specimen_date": "2026-12-10"
+        },
+        {
+          "age_group": "15-49",
+          "antibiotic": "Gentamicin",
+          "expected_flags": [],
+          "facility": "Mbeya Regional Referral Hospital",
+          "lab_number_synthetic": "SYN-MRRH-2026-004",
+          "organism": "Pseudomonas aeruginosa",
+          "patient_setting": "inpatient",
+          "result": "I",
+          "sex": "M",
+          "specimen": "Sputum",
+          "specimen_date": "2026-12-11"
+        }
+      ],
+      "relative_path": "reports/en_weekly_table.csv",
+      "requires_ocr": false
+    },
+    {
+      "filename": "sw_weekly_table.xlsx",
+      "format": "xlsx",
+      "language": "sw",
+      "planted_pii": [
+        {
+          "category": "person",
+          "value": "Mgonjwa Mfano Moja"
+        },
+        {
+          "category": "phone",
+          "value": "+255700000201"
+        },
+        {
+          "category": "lab_number",
+          "value": "SYN-UYO-2026-101"
+        },
+        {
+          "category": "person",
+          "value": "Mgonjwa Mfano Mbili"
+        },
+        {
+          "category": "phone",
+          "value": "0700000202"
+        },
+        {
+          "category": "lab_number",
+          "value": "SYN-RUA-2026-102"
+        },
+        {
+          "category": "person",
+          "value": "Mgonjwa Mfano Tatu"
+        },
+        {
+          "category": "phone",
+          "value": "0600000203"
+        },
+        {
+          "category": "lab_number",
+          "value": "SYN-IYU-2026-103"
+        }
+      ],
+      "records": [
+        {
+          "age_group": "15-49",
+          "antibiotic": "Amoxicillin",
+          "expected_flags": [],
+          "facility": "Kituo cha Afya Uyole",
+          "lab_number_synthetic": "SYN-UYO-2026-101",
+          "organism": "Escherichia coli",
+          "patient_setting": "outpatient",
+          "result": "R",
+          "sex": "F",
+          "specimen": "Mkojo",
+          "specimen_date": "2026-12-09"
+        },
+        {
+          "age_group": "0-4",
+          "antibiotic": "Meropenem",
+          "expected_flags": [],
+          "facility": "Kituo cha Afya Ruanda",
+          "lab_number_synthetic": "SYN-RUA-2026-102",
+          "organism": "Klebsiella pneumoniae",
+          "patient_setting": "inpatient",
+          "result": "S",
+          "sex": "M",
+          "specimen": "Damu",
+          "specimen_date": "2026-12-10"
+        },
+        {
+          "age_group": "50+",
+          "antibiotic": "Clindamycin",
+          "expected_flags": [],
+          "facility": "Kituo cha Afya Iyunga",
+          "lab_number_synthetic": "SYN-IYU-2026-103",
+          "organism": "Staphylococcus aureus",
+          "patient_setting": "outpatient",
+          "result": "S",
+          "sex": "F",
+          "specimen": "Kidonda",
+          "specimen_date": "2026-12-12"
+        }
+      ],
+      "relative_path": "reports/sw_weekly_table.xlsx",
+      "requires_ocr": false
+    },
+    {
+      "filename": "en_culture_slips.docx",
+      "format": "docx",
+      "language": "en",
+      "planted_pii": [
+        {
+          "category": "person",
+          "value": "Sample Patient Echo"
+        },
+        {
+          "category": "phone",
+          "value": "+255700000301"
+        },
+        {
+          "category": "lab_number",
+          "value": "SYN-RUA-2026-201"
+        },
+        {
+          "category": "person",
+          "value": "Sample Patient Foxtrot"
+        },
+        {
+          "category": "phone",
+          "value": "0700000302"
+        },
+        {
+          "category": "lab_number",
+          "value": "SYN-RUA-2026-202"
+        }
+      ],
+      "records": [
+        {
+          "age_group": "15-49",
+          "antibiotic": "Ciprofloxacin",
+          "expected_flags": [],
+          "facility": "Ruanda Health Centre",
+          "lab_number_synthetic": "SYN-RUA-2026-201",
+          "organism": "Escherichia coli",
+          "patient_setting": "outpatient",
+          "result": "R",
+          "sex": "F",
+          "specimen": "Urine",
+          "specimen_date": "2026-12-11"
+        },
+        {
+          "age_group": "15-49",
+          "antibiotic": "Ciprofloxacin",
+          "expected_flags": [
+            "duplicate"
+          ],
+          "facility": "Ruanda Health Centre",
+          "lab_number_synthetic": "SYN-RUA-2026-201",
+          "organism": "Escherichia coli",
+          "patient_setting": "outpatient",
+          "result": "R",
+          "sex": "F",
+          "specimen": "Urine",
+          "specimen_date": "2026-12-11"
+        },
+        {
+          "age_group": "50+",
+          "antibiotic": "Amikacin",
+          "expected_flags": [
+            "invalid_result"
+          ],
+          "facility": "Ruanda Health Centre",
+          "lab_number_synthetic": "SYN-RUA-2026-202",
+          "organism": "Klebsiella pneumoniae",
+          "patient_setting": "inpatient",
+          "result": "X",
+          "sex": "M",
+          "specimen": "Blood",
+          "specimen_date": "2026-12-12"
+        }
+      ],
+      "relative_path": "reports/en_culture_slips.docx",
+      "requires_ocr": false
+    },
+    {
+      "filename": "en_digital_report.pdf",
+      "format": "pdf",
+      "language": "en",
+      "planted_pii": [
+        {
+          "category": "person",
+          "value": "Fixture Person Lima"
+        },
+        {
+          "category": "phone",
+          "value": "+255700000401"
+        },
+        {
+          "category": "lab_number",
+          "value": "SYN-IYU-2026-301"
+        },
+        {
+          "category": "person",
+          "value": "Fixture Person Mike"
+        },
+        {
+          "category": "phone",
+          "value": "0600000402"
+        },
+        {
+          "category": "lab_number",
+          "value": "SYN-IYU-2026-302"
+        }
+      ],
+      "records": [
+        {
+          "age_group": "15-49",
+          "antibiotic": "Nitrofurantoin",
+          "expected_flags": [],
+          "facility": "Iyunga Health Centre",
+          "lab_number_synthetic": "SYN-IYU-2026-301",
+          "organism": "Escherichia coli",
+          "patient_setting": "outpatient",
+          "result": "S",
+          "sex": "F",
+          "specimen": "Urine",
+          "specimen_date": "2026-12-10"
+        },
+        {
+          "age_group": "50+",
+          "antibiotic": "Vancomycin",
+          "expected_flags": [],
+          "facility": "Iyunga Health Centre",
+          "lab_number_synthetic": "SYN-IYU-2026-302",
+          "organism": "Enterococcus faecalis",
+          "patient_setting": "inpatient",
+          "result": "S",
+          "sex": "M",
+          "specimen": "Blood",
+          "specimen_date": "2026-12-11"
+        }
+      ],
+      "relative_path": "reports/en_digital_report.pdf",
+      "requires_ocr": false
+    },
+    {
+      "filename": "sw_scanned_report.pdf",
+      "format": "pdf",
+      "language": "sw",
+      "planted_pii": [
+        {
+          "category": "person",
+          "value": "Mgonjwa Jaribio Nne"
+        },
+        {
+          "category": "phone",
+          "value": "+255700000501"
+        },
+        {
+          "category": "lab_number",
+          "value": "SYN-IGA-2026-401"
+        }
+      ],
+      "records": [
+        {
+          "age_group": "15-49",
+          "antibiotic": "Ceftriaxone",
+          "expected_flags": [],
+          "facility": "Igawilo Health Centre",
+          "lab_number_synthetic": "SYN-IGA-2026-401",
+          "organism": "Proteus mirabilis",
+          "patient_setting": "outpatient",
+          "result": "R",
+          "sex": "F",
+          "specimen": "Mkojo",
+          "specimen_date": "2026-12-12"
+        }
+      ],
+      "relative_path": "reports/sw_scanned_report.pdf",
+      "requires_ocr": true
+    },
+    {
+      "filename": "en_scanned_slip.png",
+      "format": "png",
+      "language": "en",
+      "planted_pii": [
+        {
+          "category": "person",
+          "value": "Synthetic User November"
+        },
+        {
+          "category": "phone",
+          "value": "0700000601"
+        },
+        {
+          "category": "lab_number",
+          "value": "SYN-UYO-2026-501"
+        }
+      ],
+      "records": [
+        {
+          "age_group": "5-14",
+          "antibiotic": "Erythromycin",
+          "expected_flags": [],
+          "facility": "Uyole Health Centre",
+          "lab_number_synthetic": "SYN-UYO-2026-501",
+          "organism": "Staphylococcus aureus",
+          "patient_setting": "outpatient",
+          "result": "I",
+          "sex": "M",
+          "specimen": "Wound swab",
+          "specimen_date": "2026-12-13"
+        }
+      ],
+      "relative_path": "reports/en_scanned_slip.png",
+      "requires_ocr": true
+    },
+    {
+      "filename": "sw_phone_photo_slip.jpg",
+      "format": "jpg",
+      "language": "sw",
+      "planted_pii": [
+        {
+          "category": "person",
+          "value": "Mgonjwa Jaribio Tano"
+        },
+        {
+          "category": "phone",
+          "value": "+255600000701"
+        },
+        {
+          "category": "lab_number",
+          "value": "SYN-MRRH-2026-601"
+        }
+      ],
+      "records": [
+        {
+          "age_group": "50+",
+          "antibiotic": "Ciprofloxacin",
+          "expected_flags": [],
+          "facility": "Mbeya Regional Referral Hospital",
+          "lab_number_synthetic": "SYN-MRRH-2026-601",
+          "organism": "Klebsiella pneumoniae",
+          "patient_setting": "inpatient",
+          "result": "R",
+          "sex": "M",
+          "specimen": "Damu",
+          "specimen_date": "2026-12-13"
+        }
+      ],
+      "relative_path": "reports/sw_phone_photo_slip.jpg",
+      "requires_ocr": true
+    }
+  ],
+  "schema_version": "1.0",
+  "synthetic_only": true
+}

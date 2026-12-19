@@ -1,2 +1,5 @@
 backend/openapi.json text eol=lf
 frontend/src/api/schema.d.ts text eol=lf
+*.pdf binary
+fixtures/synthetic/ground_truth.json text eol=lf
+fixtures/synthetic/reports/*.csv text eol=lf
