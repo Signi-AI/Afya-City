@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     llm_provider: str = "mock"
     llm_model: str = "gpt-6"
     openai_api_key: str = ""
+    openai_base_url: str = "https://api.openai.com/v1"
+    llm_timeout_seconds: float = 60.0
 
     @property
     def cors_origins_list(self) -> list[str]:
