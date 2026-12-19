@@ -1,15 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 
-interface HealthResponse {
-  status: 'ok' | 'degraded'
-  version: string
-  database: 'ok' | 'error'
-  redis: 'ok' | 'error'
-  llm_provider: string
-  llm_model: string
-  active_report_types: string[]
-}
+import { apiClient } from '../api/client'
+import type { components } from '../api/schema'
+
+type HealthResponse = components['schemas']['HealthResponse']
 
 interface HealthQueryResult {
   ok: boolean
@@ -26,10 +21,31 @@ const UPCOMING_ROUTES = [
   { path: '/admin', label: 'Admin & Facilities', week: 'Week 2' },
 ] as const
 
+function isHealthResponse(value: unknown): value is HealthResponse {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const candidate = value as Record<string, unknown>
+  return (
+    (candidate.status === 'ok' || candidate.status === 'degraded') &&
+    typeof candidate.version === 'string' &&
+    (candidate.database === 'ok' || candidate.database === 'error') &&
+    (candidate.redis === 'ok' || candidate.redis === 'error') &&
+    typeof candidate.llm_provider === 'string' &&
+    typeof candidate.llm_model === 'string' &&
+    Array.isArray(candidate.active_report_types)
+  )
+}
+
 async function fetchHealth(signal?: AbortSignal): Promise<HealthQueryResult> {
-  const response = await fetch('/api/v1/health', { signal })
-  const data = (await response.json()) as HealthResponse
-  return { ok: response.ok, statusCode: response.status, data }
+  const { data, error, response } = await apiClient.GET('/api/v1/health', { signal })
+  if (data) {
+    return { ok: true, statusCode: response.status, data }
+  }
+  if (isHealthResponse(error)) {
+    return { ok: false, statusCode: response.status, data: error }
+  }
+  throw new Error(`Health API returned HTTP ${response.status}`)
 }
 
 export default function HealthPage() {

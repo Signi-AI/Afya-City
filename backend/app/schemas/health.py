@@ -3,9 +3,14 @@ from typing import Literal
 from pydantic import BaseModel
 
 
-class HealthResponse(BaseModel):
-    """Typed health status response for the AfyaCity AI API."""
+class RootResponse(BaseModel):
+    service: str
+    version: str
+    health: str
+    docs: str
 
+
+class HealthResponse(BaseModel):
     status: Literal["ok", "degraded"]
     version: str
     database: Literal["ok", "error"]

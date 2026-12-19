@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.health import router as health_router
 from app.core.config import get_settings
+from app.schemas.health import RootResponse
 
 settings = get_settings()
 
@@ -23,12 +24,11 @@ app.add_middleware(
 app.include_router(health_router, prefix="/api/v1")
 
 
-@app.get("/", tags=["root"])
-def read_root() -> dict[str, str]:
-    """Return basic API metadata and discovery links."""
-    return {
-        "service": "AfyaCity AI API",
-        "version": settings.app_version,
-        "health": "/api/v1/health",
-        "docs": "/docs",
-    }
+@app.get("/", response_model=RootResponse, tags=["root"])
+def read_root() -> RootResponse:
+    return RootResponse(
+        service="AfyaCity AI API",
+        version=settings.app_version,
+        health="/api/v1/health",
+        docs="/docs",
+    )

@@ -7,6 +7,16 @@ from app.services.report_types import report_type_registry
 client = TestClient(app)
 
 
+def test_read_root_returns_metadata() -> None:
+    response = client.get("/")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["service"] == "AfyaCity AI API"
+    assert body["health"] == "/api/v1/health"
+    assert body["docs"] == "/docs"
+    assert isinstance(body["version"], str) and body["version"]
+
+
 def test_health_ok(monkeypatch) -> None:
     monkeypatch.setattr(health_module, "check_database_health", lambda: True)
     monkeypatch.setattr(health_module, "check_redis_health", lambda _url: True)
