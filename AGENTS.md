@@ -46,6 +46,7 @@ Activate the matching skill under `.agents/skills/` before working in its area:
 
 | Skill | Activate When |
 |---|---|
+| `afyacity-project-roadmap-and-progress` | Starting a session/week, checking project overview/timeline/completed work, spotting blockers, or updating milestone checkmarks after a PR |
 | `afyacity-backend-patterns` | Writing FastAPI routers, schemas, services, repositories, pagination, or SQLAlchemy models |
 | `afyacity-git-workflow` | Creating branches, commits, PRs, pre-PR verification checks, or end-of-day sync summaries |
 | `afyacity-stack-dev` | Running Docker Compose, `.env` setup, `/api/v1/health`, Celery worker, or PostGIS Alembic migrations |
