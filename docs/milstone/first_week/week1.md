@@ -1,7 +1,7 @@
 # Week 1 Milestone: Foundation
 
 > **Dates:** Monday 14 December 2026 – Sunday 20 December 2026  
-> **Source of Truth:** [../decisions.md](../decisions.md) & [../plan.md](../plan.md)  
+> **Source of Truth:** [../../decisions.md](../../decisions.md) & [../../plan.md](../../plan.md)  
 > **Exit Criteria ("Done When"):** `docker compose up` runs the full stack (PostgreSQL + PostGIS, Redis, FastAPI backend, Celery worker, React frontend), GitHub Actions CI passes, and the initial database schema migrates cleanly.
 
 ---

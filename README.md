@@ -61,7 +61,9 @@ AfyaCity AI standardizes weekly facility submissions into a single validated cit
 |---|---|
 | [docs/decisions.md](docs/decisions.md) | Architectural decisions, adopted defaults, and 2-month scope (source of truth) |
 | [docs/plan.md](docs/plan.md) | Full 8-week execution plan, team workstreams, external dependencies, and risks |
-| [docs/milstone/week1.md](docs/milstone/week1.md) | Week 1 (Foundation) engineering milestone and task breakdown |
+| [docs/milstone/first_week/week1.md](docs/milstone/first_week/week1.md) | Week 1 (Foundation) engineering milestone and task breakdown |
+| [docs/milstone/first_week/week1_summary.md](docs/milstone/first_week/week1_summary.md) | Week 1 completion summary, verification record, and handover |
+| [docs/milstone/second_week/week2.md](docs/milstone/second_week/week2.md) | Week 2 (Auth, Facilities, Audit & Upload) engineering milestone |
 | [docs/agent.md](docs/agent.md) | Original project brief, evaluation thresholds, and 24-month grant context |
 
 ---
