@@ -1,7 +1,7 @@
 # AfyaCity AI — Database Models Reference
 
 > **Status:** Active (`BE-2`, Week 1 Day 2)  
-> **Sources of Truth:** [decisions.md](./decisions.md), [plan.md](./plan.md), [week1.md](./milstone/week1.md)  
+> **Sources of Truth:** [decisions.md](./decisions.md), [plan.md](./plan.md), [week1.md](./milstone/first_week/week1.md)  
 > **Scope:** 18 PostgreSQL + PostGIS tables across 6 domains (17 active pilot tables + 1 schema-only placeholder `resident_messages`)
 
 ---

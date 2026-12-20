@@ -25,7 +25,7 @@ Consult authoritative sources in strict precedence order before changing scope, 
 
 1. **`docs/decisions.md`**: Active source of truth; supersedes `docs/agent.md` wherever they differ.
 2. **`docs/plan.md`**: Full 8-week delivery plan, external dependency schedule, data model summary, and risk register.
-3. **`docs/milstone/week1.md`** *(note directory spelling: `milstone`)*: Detailed weekly engineering tasks and sign-off criteria (`week<N>.md` as new weekly plans are added).
+3. **`docs/milstone/first_week/{week1,week1_summary}.md` & `docs/milstone/second_week/week2.md`** *(note directory spelling: `milstone`)*: Detailed weekly engineering tasks, completion summaries, and sign-off criteria (`<ordinal>_week/week<N>.md` as new weekly plans are added).
 4. **`docs/database-models.md`**: Active 18-table ER diagram and column/constraint reference (`BE-2`).
 5. **`AGENTS.md`**: Code quality, privacy/PII boundaries, git hygiene, and the workspace skills index.
 6. **`afyacity-git-workflow`**: Branching, atomic commits, and mandatory pre-PR verification checks.
@@ -34,7 +34,7 @@ Consult authoritative sources in strict precedence order before changing scope, 
 
 ### Current Status Snapshot
 - **Timeline:** 11 Dec 2026 (scaffold) / 14 Dec 2026 (Week 1) -> **12 Feb 2027** (8 build weeks + 5-day UAT buffer).
-- **Active Phase:** Finishing **Week 1 (Foundation)** -> transitioning to **Week 2 (Auth, Facilities, Upload)**.
+- **Active Phase:** **Week 2 (Auth, Facilities, Upload)** — Week 1 (Foundation) is signed off on `main`.
 - **Merged on `main`:**
   - Initial scaffold (`e724ede`, `42af93e`): Repo hygiene (`.gitignore`, `.env.example`), 5-service strict-`.env` `docker-compose.yml`, FastAPI + Celery + `GET /api/v1/health` + `ReportTypeRegistry` (`BE-1`), and Vite/React/TS base with `frontend/Dockerfile` + `/api` proxy (`FE-2`)
   - Initial skills (`3691a82`) & PR #3 (`c507d4e`): `AGENTS.md`, initial 10 workspace skills, and Day 1 `afyacity-stack-dev` strict-`.env` Compose alignment
@@ -44,9 +44,10 @@ Consult authoritative sources in strict precedence order before changing scope, 
   - PR #11 (`594ecd5`): Swappable LLM provider (`OpenAIProvider`, `MockProvider`) + hard text-only guard `assert_text_only_payload()` (`BE-3`)
   - PR #12 (`7c7bfa4`): Reproducible synthetic fixture generator + 7 EN/SW report files across all 6 formats + `ground_truth.json` (`planted_pii`) + pytest checks (`BE-5`)
   - PR #13 (`d19a0a5`): Frontend `oxlint`, strict `tsc`, and Vitest + React Testing Library smoke tests (`FE-4`)
+  - PR #14 (`12d5f7d`): GitHub Actions CI (`.github/workflows/ci.yml` — `BE-6` & `FE-5`, `backend`, `frontend`, `openapi-sync`) + `afyacity-project-roadmap-and-progress` skill
 - **In Flight (Open PR):**
-  - PR #14 on `chore/w1-ci-pipeline`: GitHub Actions CI (`.github/workflows/ci.yml` — `BE-6` & `FE-5`, with `backend`, `frontend`, and `openapi-sync` checks green) + this roadmap/progress skill.
-- **Immediate Next Step:** Merge PR #14 -> verify green CI and Week 1 Sign-Off on `main` -> start Week 2 (`Auth/RBAC/TOTP`, `Audit Middleware`, `19-Facility CSV Seed + Backup Approvers`, `Encrypted Chunked Upload + Mobile Camera UI`).
+  - Branch `mailstone` (uncommitted): Week 1 summary (`docs/milstone/first_week/week1_summary.md`), Week 2 milestone (`docs/milstone/second_week/week2.md`), and moved-file path reference updates.
+- **Immediate Next Step:** Commit/merge `mailstone` milestone docs -> start Week 2 (`Auth/RBAC/TOTP`, `Audit Middleware`, `19-Facility CSV Seed + Backup Approvers`, `Encrypted Chunked Upload + Mobile Camera UI`).
 
 ### Session Start Check
 Run before starting work so you confirm branch, history, and dirty state:
@@ -73,8 +74,8 @@ git status -sb
 - [x] `FE-2`: `frontend/Dockerfile`, Vite `/api` proxy (`frontend/vite.config.ts`), `frontend` service in `docker-compose.yml` *(merged — initial scaffold `e724ede`/`42af93e`)*
 - [x] `FE-3`: `openapi-typescript` + `openapi-fetch` typed client (`src/api/schema.d.ts`) + TanStack Query live health page *(merged — PR #9)*
 - [x] `FE-4`: Frontend `oxlint`, strict `tsc`, Vitest + React Testing Library smoke tests (`src/App.test.tsx`) *(merged — PR #13)*
-- [x] `BE-6` & `FE-5`: GitHub Actions CI (`.github/workflows/ci.yml`) running `backend`, `frontend`, and `openapi-sync` drift checks *(open PR #14 — CI green; merges with this PR)*
-- [ ] **Week 1 Sign-Off on `main`:** Merge PR #14; confirm CI (`backend`, `frontend`, `openapi-sync`) is green on `main`, `docker compose up -d --build` boots all 5 services healthy, `alembic upgrade head` -> `downgrade base` -> `upgrade head` succeeds, `GET /api/v1/health` returns `200`, and `http://localhost:5173` renders cleanly at `360px` and desktop.
+- [x] `BE-6` & `FE-5`: GitHub Actions CI (`.github/workflows/ci.yml`) running `backend`, `frontend`, and `openapi-sync` drift checks *(merged — PR #14, `12d5f7d`)*
+- [x] **Week 1 Sign-Off on `main`:** PR #14 merged (`12d5f7d`); CI (`backend`, `frontend`, `openapi-sync`) green, `docker compose up -d --build --wait` boots all 5 services healthy, `alembic upgrade head` -> `downgrade base` -> `upgrade head` succeeds, `GET /api/v1/health` returns `200`, and `http://localhost:5173` serves HTTP `200` via `/api` proxy. *(Summary: `docs/milstone/first_week/week1_summary.md`)*
 
 #### Week 2 (21–27 Dec 2026 — Christmas Week, Lower Capacity): Auth, Facilities, Upload
 - [ ] Auth & RBAC for all 8 roles (`lab_tech`, `lab_supervisor`, `facility_manager`, `cmoh`, `city_health_staff`, `clinician`, `admin`, `evaluator`); admin account provisioning; email/username + password login
