@@ -80,7 +80,7 @@ AfyaCity AI standardizes weekly facility submissions into a single validated cit
 
 ## Contributing
 
-1. Branch from `main` using short-lived feature branches (for example, `feat/w1-be-schema` or `feat/w1-fe-shell`).
+1. Branch from `dev` (the default branch; leave `main` untouched) using short-lived feature branches (for example, `feat/w2-be-auth` or `feat/w2-fe-upload`) and open pull requests against `dev`.
 2. Keep commits small and focused; ensure linting, type checks, migrations, and automated tests pass in CI before opening or merging a pull request.
 3. Use only synthetic, explicitly non-identifying test fixtures. Never introduce real patient data or facility credentials into tests or documentation.
 

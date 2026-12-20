@@ -34,8 +34,9 @@ Consult authoritative sources in strict precedence order before changing scope, 
 
 ### Current Status Snapshot
 - **Timeline:** 11 Dec 2026 (scaffold) / 14 Dec 2026 (Week 1) -> **12 Feb 2027** (8 build weeks + 5-day UAT buffer).
-- **Active Phase:** **Week 2 (Auth, Facilities, Upload)** — Week 1 (Foundation) is signed off on `main`.
-- **Merged on `main`:**
+- **Branching Policy:** **`dev` is the official default branch** (protected; PRs required). **Never touch `main`** — leave `main` untouched for explicit releases only. All Week 2+ feature/chore branches start from `dev` and merge into `dev` via PRs with green CI.
+- **Active Phase:** **Week 2 (Auth, Facilities, Audit & Upload)** — Week 1 (Foundation) is signed off; `dev` is synced at `9c5162e`.
+- **Merged Baseline (`dev` / Week 1 history on `main`):**
   - Initial scaffold (`e724ede`, `42af93e`): Repo hygiene (`.gitignore`, `.env.example`), 5-service strict-`.env` `docker-compose.yml`, FastAPI + Celery + `GET /api/v1/health` + `ReportTypeRegistry` (`BE-1`), and Vite/React/TS base with `frontend/Dockerfile` + `/api` proxy (`FE-2`)
   - Initial skills (`3691a82`) & PR #3 (`c507d4e`): `AGENTS.md`, initial 10 workspace skills, and Day 1 `afyacity-stack-dev` strict-`.env` Compose alignment
   - PR #5 (`f26fe6f`): 18-table SQLAlchemy 2.0 schema, PostGIS Alembic `0001_initial_schema.py`, metadata tests, and `docs/database-models.md` (`BE-2`)
@@ -45,9 +46,10 @@ Consult authoritative sources in strict precedence order before changing scope, 
   - PR #12 (`7c7bfa4`): Reproducible synthetic fixture generator + 7 EN/SW report files across all 6 formats + `ground_truth.json` (`planted_pii`) + pytest checks (`BE-5`)
   - PR #13 (`d19a0a5`): Frontend `oxlint`, strict `tsc`, and Vitest + React Testing Library smoke tests (`FE-4`)
   - PR #14 (`12d5f7d`): GitHub Actions CI (`.github/workflows/ci.yml` — `BE-6` & `FE-5`, `backend`, `frontend`, `openapi-sync`) + `afyacity-project-roadmap-and-progress` skill
-- **In Flight (Open PR):**
-  - Branch `mailstone` (uncommitted): Week 1 summary (`docs/milstone/first_week/week1_summary.md`), Week 2 milestone (`docs/milstone/second_week/week2.md`), and moved-file path reference updates.
-- **Immediate Next Step:** Commit/merge `mailstone` milestone docs -> start Week 2 (`Auth/RBAC/TOTP`, `Audit Middleware`, `19-Facility CSV Seed + Backup Approvers`, `Encrypted Chunked Upload + Mobile Camera UI`).
+  - PR #15 (`9c5162e`): Week 1 summary (`docs/milstone/first_week/week1_summary.md`) and Week 2 milestone (`docs/milstone/second_week/week2.md`)
+- **In Flight (Open PR targeting `dev`):**
+  - Branch `chore/w2-dev-workflow-ci`: Update `.github/workflows/ci.yml` to check pushes/PRs to `dev` (and `main`), and align `AGENTS.md`, skills, and docs to `dev` as the default branch (leaving `main` untouched).
+- **Immediate Next Step:** Merge `chore/w2-dev-workflow-ci` into `dev` -> execute Week 2 Day 1 (Mon 21 Dec) issues: `#16` (API contract sync + Mbeya 19-facility CSV check), `#17` (`BE-W2-1` Auth/TOTP), and `#18` (`FE-W2-1` AuthContext/Login).
 
 ### Session Start Check
 Run before starting work so you confirm branch, history, and dirty state:
@@ -187,13 +189,13 @@ Never compromise these invariants as the codebase grows:
 2. **Before checking off `[x]`:** Confirm files exist, automated tests/CI pass, and acceptance criteria are genuinely met — never check off partial or unverified items.
 3. **Before opening or merging a milestone PR:**
    - Flip completed items from `[ ]` to `[x]` and note the PR number.
-   - Update `Current Status Snapshot` (`Merged on main`, `In Flight`, `Immediate Next Step`).
+   - Update `Current Status Snapshot` (`Merged Baseline`, `In Flight`, `Immediate Next Step`) reflecting PRs merged into `dev`.
    - Update `External Inputs` when Alfred supplies a dependency and add new top-level modules to `Verified Codebase Map`.
 
 ## Common Mistakes
 
 1. **Treating `docs/agent.md` or stale `README.md` status lines as authoritative**: Always verify decisions against `docs/decisions.md` and actual repo status against `git log` and existing files.
-2. **Checking off tasks before CI and tests pass**: Mark items `[x]` only after verification, and distinguish open-PR work from merged `main` work.
+2. **Checking off tasks before CI and tests pass**: Mark items `[x]` only after verification, and distinguish open-PR work from merged `dev` work.
 3. **Starting a week without checking prerequisites or external blockers**: Verify whether prior-week dependencies or external inputs (e.g., 19-facility CSV, OpenAI key, VPS access) are ready or need synthetic/mock unblocking first.
 4. **Building out-of-scope features or duplicating existing directories**: Keep `resident_messages` schema-only, `cholera_outbreak` disabled, DHIS2 mocked, and use existing directories (`docs/milstone/`, `fixtures/facilities/`, `fixtures/whonet/`).
 5. **Forgetting to update this skill when a milestone PR merges**: Stale checklists mislead future sessions into redoing work or skipping unfinished exit criteria.

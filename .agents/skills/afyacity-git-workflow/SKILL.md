@@ -12,7 +12,7 @@ description: >-
 
 ## Overview
 
-Keeps `main` always deployable across parallel `signiAI` engineering tracks (Backend/Data, Parsing/AI, Frontend/Mobile, DevOps/QA) while preventing accidental commits of secrets, `.env` files, real patient data, or internal documents.
+Keeps `dev` (the active default integration branch) always deployable across parallel `signiAI` engineering tracks (Backend/Data, Parsing/AI, Frontend/Mobile, DevOps/QA) while leaving `main` completely untouched and preventing accidental commits of secrets, `.env` files, real patient data, or internal documents.
 
 ## Dependencies
 
@@ -29,12 +29,12 @@ git branch --show-current
 git status -sb
 ```
 
-If you are on `main`, stop and create a focused branch from `main` first:
+If you are on `dev` or `main`, stop and create a focused branch from `dev` first (never touch `main`):
 
 ```powershell
-git checkout main
-git pull origin main
-git checkout -b feat/w1-be-schema
+git checkout dev
+git pull origin dev
+git checkout -b feat/w2-be-auth
 ```
 
 ## Workflow
@@ -44,7 +44,7 @@ git checkout -b feat/w1-be-schema
 - Bug fixes: `fix/<short-topic>` (e.g., `fix/postgis-alembic-filter`)
 - Tooling, docs, or DX: `chore/<short-topic>` (e.g., `chore/w1-agent-skills`)
 
-Never push directly to `main`.
+**`dev` is the default branch; never touch `main`.** Never push directly to `dev` or `main` — always branch from `dev` and open PRs targeting `dev` (`gh pr create --base dev`).
 
 ### 2. Commit Hygiene
 - Keep commits small, atomic, and scoped to one logical change.
@@ -86,7 +86,7 @@ Run every applicable check before opening or updating a PR:
    Confirm diff has clean formatting, clear variable/function names, zero unnecessary/multi-line/nonsense comments, and no speculative over-engineering.
 
 ### 4. PR Description & End-of-Day Sync Format
-Link the GitHub issue (`Closes #<id>` or `Refs #<id>`) and include a concise test summary. For daily team syncs, use:
+Target `dev` as the PR base branch (never `main`), link the GitHub issue (`Closes #<id>` or `Refs #<id>`), and include a concise test summary. For daily team syncs, use:
 
 ```markdown
 - **Done:** <completed items + PR/commit links>
@@ -96,7 +96,7 @@ Link the GitHub issue (`Closes #<id>` or `Refs #<id>`) and include a concise tes
 
 ## Common Mistakes
 
-1. **Working directly on `main`**: Always check `git branch --show-current` first; switch to a short-lived feature branch.
+1. **Touching `main` or working directly on `dev`**: `dev` is the default branch and `main` must never be touched. Always check `git branch --show-current` first, branch from `dev`, and open PRs against `dev`.
 2. **Staging `docs/other/` or `.env` via `git add .`**: Stage specific paths (`git add backend/app/...`) and review `git status -sb` before committing.
 3. **Opening a PR with stale `frontend/src/api/schema.d.ts`**: Whenever a backend Pydantic model or route changes, regenerate OpenAPI types in the same PR.
 4. **Using Windows `gh` CLI API commands when corporate/local TLS breaks Go certs**: Use `git` for branch/push operations; if GitHub REST API automation fails under `gh` due to `x509: certificate signed by unknown authority`, use Python `urllib.request` with the token from `gh auth token` (never print the token).

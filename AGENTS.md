@@ -37,7 +37,7 @@ Always read [docs/decisions.md](docs/decisions.md) before architectural or scope
 ## Security & Git Hygiene
 
 - Never read, print, edit, or commit `.env`, API keys, cryptographic salts, real patient records, or internal files under `docs/other/`. Document new variables in `.env.example` only.
-- Never commit directly to `main`. Use short-lived feature branches (`feat/w<N>-<area>`, `fix/<area>`, `chore/<area>`) and merge via PRs with green checks.
+- **`dev` is the default branch; never touch `main`.** Leave `main` completely untouched (reserved strictly for explicit releases). Never commit or push directly to `dev` or `main` — always branch from `dev` using short-lived feature branches (`feat/w<N>-<area>`, `fix/<area>`, `chore/<area>`) and merge into `dev` via PRs with green CI checks.
 - Do not modify existing code without reading it first, understanding its relationships, and running relevant tests after the smallest safe change.
 
 ## Workspace Skills Index
