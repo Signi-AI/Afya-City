@@ -48,8 +48,8 @@ Consult authoritative sources in strict precedence order before changing scope, 
   - PR #14 (`12d5f7d`): GitHub Actions CI (`.github/workflows/ci.yml` — `BE-6` & `FE-5`, `backend`, `frontend`, `openapi-sync`) + `afyacity-project-roadmap-and-progress` skill
   - PR #15 (`9c5162e`): Week 1 summary (`docs/milstone/first_week/week1_summary.md`) and Week 2 milestone (`docs/milstone/second_week/week2.md`)
 - **In Flight (Open PR targeting `dev`):**
-  - Branch `chore/w2-dev-workflow-ci`: Update `.github/workflows/ci.yml` to check pushes/PRs to `dev` (and `main`), and align `AGENTS.md`, skills, and docs to `dev` as the default branch (leaving `main` untouched).
-- **Immediate Next Step:** Merge `chore/w2-dev-workflow-ci` into `dev` -> execute Week 2 Day 1 (Mon 21 Dec) issues: `#16` (API contract sync + Mbeya 19-facility CSV check), `#17` (`BE-W2-1` Auth/TOTP), and `#18` (`FE-W2-1` AuthContext/Login).
+  - PR #19 on `chore/w2-dev-workflow-ci`: Update `.github/workflows/ci.yml` to check pushes/PRs to `dev` (and `main`) without cancelling post-merge `push` runs, and align `AGENTS.md`, skills, and docs to `dev` as the default branch (leaving `main` untouched).
+- **Immediate Next Step:** Merge PR #19 (`chore/w2-dev-workflow-ci`) into `dev` -> execute Week 2 Day 1 (Mon 21 Dec) issues: `#16` (API contract sync + Mbeya 19-facility CSV check), `#17` (`BE-W2-1` Auth/TOTP), and `#18` (`FE-W2-1` AuthContext/Login).
 
 ### Session Start Check
 Run before starting work so you confirm branch, history, and dirty state:

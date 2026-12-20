@@ -70,10 +70,11 @@ Run every applicable check before opening or updating a PR:
    ```powershell
    cd frontend
    npm run lint
+   npx tsc --noEmit
    npx tsc -b --noEmit
+   npm test
    npm run build
    ```
-   (Run `npm test` once Vitest is configured in `FE-4`.)
 4. **OpenAPI drift check** (whenever backend routes/schemas changed):
    Regenerate `openapi.json` and `frontend/src/api/schema.d.ts`, then confirm `git diff --exit-code frontend/src/api/schema.d.ts` after committing regenerated types.
 5. **Privacy, secret & hygiene scan**:
