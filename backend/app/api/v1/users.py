@@ -1,10 +1,11 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
+from app.core.rate_limit import extract_client_ip
 from app.core.rbac import RoleChecker
 from app.models.auth import User
 from app.schemas.pagination import PaginatedResponse, PaginationParams
@@ -18,11 +19,16 @@ require_admin = RoleChecker(["admin"])
 @router.post("", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def create_user_endpoint(
     payload: UserCreate,
+    request: Request,
     db: Annotated[Session, Depends(get_db)],
     admin_user: Annotated[User, Depends(require_admin)],
 ) -> UserResponse:
-    _ = admin_user
-    return create_user(db, payload)
+    return create_user(
+        db,
+        payload,
+        actor_user=admin_user,
+        ip_address=extract_client_ip(request),
+    )
 
 
 @router.get("", response_model=PaginatedResponse[UserResponse])
@@ -48,7 +54,14 @@ def list_users_endpoint(
 def update_user_endpoint(
     user_id: uuid.UUID,
     payload: UserUpdate,
+    request: Request,
     db: Annotated[Session, Depends(get_db)],
     admin_user: Annotated[User, Depends(require_admin)],
 ) -> UserResponse:
-    return update_user(db, user_id, payload, actor_user=admin_user)
+    return update_user(
+        db,
+        user_id,
+        payload,
+        actor_user=admin_user,
+        ip_address=extract_client_ip(request),
+    )
