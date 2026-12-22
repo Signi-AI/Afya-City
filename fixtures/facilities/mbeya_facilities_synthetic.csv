@@ -1,0 +1,20 @@
+code,name,facility_type,ward,lat,lng,is_pilot,dhis2_org_unit_id
+SYN-MBY-001,Mbeya Zonal Referral Hospital,hospital,Forest,-8.9094,33.4608,true,SYN_OU_001
+SYN-MBY-002,Mbeya Regional Referral Hospital,hospital,Sisimba,-8.9062,33.4576,true,SYN_OU_002
+SYN-MBY-003,Igawilo Health Centre,health_centre,Igawilo,-8.9482,33.5085,true,SYN_OU_003
+SYN-MBY-004,Iyunga Health Centre,health_centre,Iyunga,-8.9285,33.4126,true,SYN_OU_004
+SYN-MBY-005,Ruanda Health Centre,health_centre,Ruanda,-8.9050,33.4425,true,SYN_OU_005
+SYN-MBY-006,Uyole Health Centre,health_centre,Uyole,-8.9228,33.5324,true,SYN_OU_006
+SYN-MBY-007,Synthetic Mbeya Health Centre 07,health_centre,Mwakibete,-8.9185,33.4790,false,
+SYN-MBY-008,Synthetic Mbeya Health Centre 08,health_centre,Ilomba,-8.9320,33.4955,false,
+SYN-MBY-009,Synthetic Mbeya Health Centre 09,health_centre,Isanga,-8.8980,33.4712,false,
+SYN-MBY-010,Synthetic Mbeya Health Centre 10,health_centre,Ilemi,-8.9152,33.4920,false,
+SYN-MBY-011,Synthetic Mbeya Dispensary 11,dispensary,Nzovwe,-8.9410,33.4280,false,
+SYN-MBY-012,Synthetic Mbeya Dispensary 12,dispensary,Iganzo,-8.8815,33.4510,false,
+SYN-MBY-013,Synthetic Mbeya Dispensary 13,dispensary,Itende,-8.8940,33.4025,false,
+SYN-MBY-014,Synthetic Mbeya Dispensary 14,dispensary,Mwansekwa,-8.8650,33.4850,false,
+SYN-MBY-015,Synthetic Mbeya Dispensary 15,dispensary,Mwasanga,-8.9580,33.4450,false,
+SYN-MBY-016,Synthetic Mbeya Dispensary 16,dispensary,Maanga,-8.9012,33.4335,false,
+SYN-MBY-017,Synthetic Mbeya Dispensary 17,dispensary,Sinde,-8.9025,33.4655,false,
+SYN-MBY-018,Synthetic Mbeya Dispensary 18,dispensary,Nsalaga,-8.9365,33.5210,false,
+SYN-MBY-019,Synthetic Mbeya Dispensary 19,dispensary,Iwambi,-8.9310,33.3945,false,
