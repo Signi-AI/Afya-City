@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +23,11 @@ class Settings(BaseSettings):
     celery_result_backend: str = "redis://redis:6379/1"
 
     secret_key: str = "change_me_generate_with_openssl_rand_hex_32"
+    access_token_expire_minutes: int = Field(default=480, ge=1)
+    mfa_challenge_expire_minutes: int = Field(default=10, ge=1)
+    totp_issuer: str = "AfyaCity AI"
+    auth_rate_limit_max_attempts: int = Field(default=5, ge=1)
+    auth_rate_limit_window_seconds: int = Field(default=900, ge=1)
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     pii_hash_salt: str = "change_me_never_store_in_db"

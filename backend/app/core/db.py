@@ -1,5 +1,7 @@
+from collections.abc import Generator
+
 from sqlalchemy import MetaData, create_engine, text
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.core.config import get_settings
 
@@ -18,13 +20,18 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
 
 
 class Base(DeclarativeBase):
-    """Base class for SQLAlchemy 2.0 ORM models."""
-
     metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
+def get_db() -> Generator[Session, None, None]:
+    session = SessionLocal()
+    try:
+        yield session
+    finally:
+        session.close()
+
+
 def check_database_health() -> bool:
-    """Verify PostgreSQL connectivity with a lightweight SELECT 1 query."""
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
