@@ -200,6 +200,9 @@ describe('Auth flow and route guards', () => {
     expect(
       await screen.findByRole('heading', { name: 'Set up two-factor authentication' }),
     ).toBeInTheDocument()
+    const qrCode = screen.getByRole('img', { name: 'Authenticator app QR code' })
+    expect(qrCode).toBeInTheDocument()
+    expect(qrCode.tagName.toLowerCase()).toBe('svg')
     expect(screen.getByText(setupData.secret)).toBeInTheDocument()
     expect(screen.getByText(setupData.provisioning_uri)).toBeInTheDocument()
     expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull()

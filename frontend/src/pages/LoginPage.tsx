@@ -1,3 +1,4 @@
+import { QRCodeSVG } from 'qrcode.react'
 import { type FormEvent, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 
@@ -117,7 +118,7 @@ export default function LoginPage() {
         </h2>
         <p className="muted">
           {isSetup
-            ? 'Add this key to Google Authenticator, Microsoft Authenticator, or Authy, then enter the 6-digit code below.'
+            ? 'Scan the QR code with Google Authenticator, Microsoft Authenticator, or Authy (or enter the setup key manually below), then enter the 6-digit code.'
             : 'Enter the 6-digit verification code from your authenticator app to finish signing in.'}
         </p>
 
@@ -129,6 +130,16 @@ export default function LoginPage() {
 
         {isSetup && mfaChallenge.setupData && (
           <div className="totp-setup-panel">
+            <div className="totp-qr-wrapper">
+              <QRCodeSVG
+                value={mfaChallenge.setupData.provisioning_uri}
+                size={192}
+                level="M"
+                marginSize={2}
+                role="img"
+                aria-label="Authenticator app QR code"
+              />
+            </div>
             <div>
               <span className="field-hint">Manual setup secret</span>
               <code className="totp-secret-box">{mfaChallenge.setupData.secret}</code>
