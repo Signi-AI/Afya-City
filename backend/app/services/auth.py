@@ -38,6 +38,16 @@ from app.schemas.auth import (
     TotpVerifyRequest,
     TotpVerifyResponse,
 )
+from app.services.audit import (
+    AUDIT_ACTION_LOGIN_BLOCKED_INACTIVE,
+    AUDIT_ACTION_LOGIN_FAILED,
+    AUDIT_ACTION_LOGIN_MFA_CHALLENGE,
+    AUDIT_ACTION_LOGIN_SUCCESS,
+    AUDIT_ACTION_TOTP_SETUP,
+    AUDIT_ACTION_TOTP_VERIFY_FAILED,
+    AUDIT_ACTION_TOTP_VERIFY_SUCCESS,
+    record_audit_event,
+)
 
 BEARER_AUTH_HEADERS = {"WWW-Authenticate": "Bearer"}
 
@@ -111,6 +121,14 @@ def authenticate_user_login(
     if user is None:
         verify_password(payload.password, get_dummy_password_hash())
         rate_limiter.record_failure(rate_limit_key)
+        record_audit_event(
+            db,
+            action=AUDIT_ACTION_LOGIN_FAILED,
+            resource_type="auth",
+            ip_address=client_ip,
+            metadata={"reason": "invalid_credentials"},
+            commit=True,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials.",
@@ -119,6 +137,17 @@ def authenticate_user_login(
 
     if not verify_password(payload.password, user.password_hash):
         rate_limiter.record_failure(rate_limit_key)
+        record_audit_event(
+            db,
+            action=AUDIT_ACTION_LOGIN_FAILED,
+            resource_type="user",
+            actor_user_id=user.id,
+            resource_id=user.id,
+            facility_id=user.facility_id,
+            ip_address=client_ip,
+            metadata={"reason": "invalid_credentials"},
+            commit=True,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid credentials.",
@@ -126,6 +155,17 @@ def authenticate_user_login(
         )
 
     if not user.is_active:
+        record_audit_event(
+            db,
+            action=AUDIT_ACTION_LOGIN_BLOCKED_INACTIVE,
+            resource_type="user",
+            actor_user_id=user.id,
+            resource_id=user.id,
+            facility_id=user.facility_id,
+            ip_address=client_ip,
+            metadata={"role_key": user.role.key},
+            commit=True,
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="User account is inactive.",
@@ -137,6 +177,17 @@ def authenticate_user_login(
         mfa_token, expires_in = create_mfa_challenge_token(
             user_id=user.id,
             role_key=user.role.key,
+        )
+        record_audit_event(
+            db,
+            action=AUDIT_ACTION_LOGIN_MFA_CHALLENGE,
+            resource_type="user",
+            actor_user_id=user.id,
+            resource_id=user.id,
+            facility_id=user.facility_id,
+            ip_address=client_ip,
+            metadata={"role_key": user.role.key, "totp_enrolled": user.totp_enabled},
+            commit=True,
         )
         return MfaChallengeResponse(
             mfa_required=True,
@@ -152,6 +203,17 @@ def authenticate_user_login(
         facility_id=user.facility_id,
     )
     user.last_login_at = datetime.now(UTC)
+    record_audit_event(
+        db,
+        action=AUDIT_ACTION_LOGIN_SUCCESS,
+        resource_type="user",
+        actor_user_id=user.id,
+        resource_id=user.id,
+        facility_id=user.facility_id,
+        ip_address=client_ip,
+        metadata={"role_key": user.role.key},
+        commit=False,
+    )
     db.commit()
     return TokenLoginResponse(
         mfa_required=False,
@@ -161,7 +223,12 @@ def authenticate_user_login(
     )
 
 
-def setup_user_totp(db: Session, principal: AuthenticatedPrincipal) -> TotpSetupResponse:
+def setup_user_totp(
+    db: Session,
+    principal: AuthenticatedPrincipal,
+    *,
+    client_ip: str | None = None,
+) -> TotpSetupResponse:
     user = principal.user
     if user.totp_enabled:
         error_status = (
@@ -182,6 +249,17 @@ def setup_user_totp(db: Session, principal: AuthenticatedPrincipal) -> TotpSetup
     )
     user.totp_secret_encrypted = encrypted_secret
     user.totp_enabled = False
+    record_audit_event(
+        db,
+        action=AUDIT_ACTION_TOTP_SETUP,
+        resource_type="user",
+        actor_user_id=user.id,
+        resource_id=user.id,
+        facility_id=user.facility_id,
+        ip_address=client_ip,
+        metadata={"token_type": principal.token_type},
+        commit=False,
+    )
     db.commit()
 
     return TotpSetupResponse(secret=secret, provisioning_uri=provisioning_uri)
@@ -193,6 +271,7 @@ def verify_user_totp(
     payload: TotpVerifyRequest,
     *,
     rate_limiter: AuthRateLimiter,
+    client_ip: str | None = None,
 ) -> TotpVerifyResponse:
     user = principal.user
     rate_limit_key = build_totp_rate_limit_key(user.id)
@@ -214,6 +293,17 @@ def verify_user_totp(
 
     if not verify_totp_code(secret, payload.code):
         rate_limiter.record_failure(rate_limit_key)
+        record_audit_event(
+            db,
+            action=AUDIT_ACTION_TOTP_VERIFY_FAILED,
+            resource_type="user",
+            actor_user_id=user.id,
+            resource_id=user.id,
+            facility_id=user.facility_id,
+            ip_address=client_ip,
+            metadata={"reason": "invalid_totp_code"},
+            commit=True,
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid TOTP code.",
@@ -227,6 +317,17 @@ def verify_user_totp(
     )
     user.totp_enabled = True
     user.last_login_at = datetime.now(UTC)
+    record_audit_event(
+        db,
+        action=AUDIT_ACTION_TOTP_VERIFY_SUCCESS,
+        resource_type="user",
+        actor_user_id=user.id,
+        resource_id=user.id,
+        facility_id=user.facility_id,
+        ip_address=client_ip,
+        metadata={"role_key": user.role.key},
+        commit=False,
+    )
     db.commit()
     rate_limiter.clear(rate_limit_key)
 

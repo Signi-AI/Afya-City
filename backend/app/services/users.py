@@ -10,6 +10,12 @@ from app.models.auth import Role, User
 from app.models.facility import Facility
 from app.schemas.pagination import PaginatedResponse, PaginationParams, compute_total_pages
 from app.schemas.users import UserCreate, UserResponse, UserUpdate
+from app.services.audit import (
+    AUDIT_ACTION_USER_CREATED,
+    AUDIT_ACTION_USER_TOTP_RESET,
+    AUDIT_ACTION_USER_UPDATED,
+    record_audit_event,
+)
 
 USER_SORT_COLUMNS = {
     "created_at": User.created_at,
@@ -96,7 +102,13 @@ def _compute_user_status_counts(db: Session) -> dict[str, int]:
     }
 
 
-def create_user(db: Session, payload: UserCreate) -> UserResponse:
+def create_user(
+    db: Session,
+    payload: UserCreate,
+    *,
+    actor_user: User | None = None,
+    ip_address: str | None = None,
+) -> UserResponse:
     role = _validate_role_and_facility(db, payload.role_key, payload.facility_id)
     normalized_email = str(payload.email).strip().lower()
 
@@ -127,6 +139,18 @@ def create_user(db: Session, payload: UserCreate) -> UserResponse:
     )
     db.add(user)
     try:
+        db.flush()
+        record_audit_event(
+            db,
+            action=AUDIT_ACTION_USER_CREATED,
+            resource_type="user",
+            actor_user_id=actor_user.id if actor_user is not None else None,
+            resource_id=user.id,
+            facility_id=user.facility_id,
+            ip_address=ip_address,
+            metadata={"role_key": role.key, "is_active": user.is_active},
+            commit=False,
+        )
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -204,6 +228,7 @@ def update_user(
     payload: UserUpdate,
     *,
     actor_user: User,
+    ip_address: str | None = None,
 ) -> UserResponse:
     user = db.scalar(select(User).options(joinedload(User.role)).where(User.id == user_id))
     if user is None:
@@ -242,11 +267,35 @@ def update_user(
         user.facility_id = updates["facility_id"]
     if "is_active" in updates:
         user.is_active = updates["is_active"]
-    if updates.get("reset_totp") is True:
+    reset_totp_requested = updates.get("reset_totp") is True
+    if reset_totp_requested:
         user.totp_secret_encrypted = None
         user.totp_enabled = False
 
+    changed_fields = sorted(key for key in updates if key != "reset_totp")
     try:
+        record_audit_event(
+            db,
+            action=AUDIT_ACTION_USER_UPDATED,
+            resource_type="user",
+            actor_user_id=actor_user.id,
+            resource_id=user.id,
+            facility_id=user.facility_id,
+            ip_address=ip_address,
+            metadata={"changed_fields": changed_fields, "reset_totp": reset_totp_requested},
+            commit=False,
+        )
+        if reset_totp_requested:
+            record_audit_event(
+                db,
+                action=AUDIT_ACTION_USER_TOTP_RESET,
+                resource_type="user",
+                actor_user_id=actor_user.id,
+                resource_id=user.id,
+                facility_id=user.facility_id,
+                ip_address=ip_address,
+                commit=False,
+            )
         db.commit()
     except IntegrityError as exc:
         db.rollback()
