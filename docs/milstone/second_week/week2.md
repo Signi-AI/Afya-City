@@ -198,10 +198,10 @@ All items must pass on `dev` by **Sunday 27 Dec 2026**:
 
 - [x] All 8 roles seeded idempotently with `requires_totp=True` for `admin` and `cmoh`. *(PR #21)*
 - [x] `admin` and `cmoh` are blocked from session endpoints until TOTP verification succeeds; inactive users receive `403`. *(PR #21 & PR #22)*
-- [ ] `RoleChecker` has zero implicit `admin` bypasses; `evaluator` is read-only; facility-scoped roles cannot cross facilities.
+- [x] `RoleChecker` has zero implicit `admin` bypasses; `evaluator` is read-only; facility-scoped roles cannot cross facilities. *(PR #25)*
 - [ ] Facilities seeded into PostgreSQL/PostGIS (`Geography(POINT, 4326)`) and backup approver assignments work via `/api/v1/facilities/{id}/backup-approvers`.
 - [ ] Chunked upload (`init` / `chunk` / `complete` / `abort`) verifies SHA-256, encrypts raw files at rest (`.enc`), removes temp chunks, sets `status = "uploaded"`, and enqueues Celery with only `batch_id`.
-- [ ] Every auth, user, backup-approver, and upload action creates an immutable `audit_logs` entry containing zero raw PII or secrets.
+- [ ] Every auth, user, backup-approver, and upload action creates an immutable `audit_logs` entry containing zero raw PII or secrets. *(auth & user audit hooks done in `#24`; backup-approver & upload hooks remaining in `BE-W2-4`/`BE-W2-5`)*
 - [ ] A `lab_tech` can log in on a `360px` mobile viewport, upload a weekly report (file or camera capture), and see it listed as `uploaded`.
 - [ ] `ruff check`, `pytest -q`, `npm run lint`, `npx tsc -b --noEmit`, `npm test`, `npm run build`, OpenAPI sync, and GitHub Actions CI (`backend`, `frontend`, `openapi-sync`) are all green on `dev`.
 - [ ] Update `.agents/skills/afyacity-project-roadmap-and-progress/SKILL.md` checkmarks upon Week 2 sign-off.

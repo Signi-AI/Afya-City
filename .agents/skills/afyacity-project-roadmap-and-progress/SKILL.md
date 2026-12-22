@@ -35,7 +35,7 @@ Consult authoritative sources in strict precedence order before changing scope, 
 ### Current Status Snapshot
 - **Timeline:** 11 Dec 2026 (scaffold) / 14 Dec 2026 (Week 1) -> **12 Feb 2027** (8 build weeks + 5-day UAT buffer).
 - **Branching Policy:** **`dev` is the official default branch** (protected; PRs required). **Never touch `main`** — leave `main` untouched for explicit releases only. All Week 2+ feature/chore branches start from `dev` and merge into `dev` via PRs with green CI.
-- **Active Phase:** **Week 2 (Auth, Facilities, Audit & Upload)** — Day 1 (Mon 21 Dec) complete; `dev` is synced at `4a8a940` (PR #22 open for `#18`).
+- **Active Phase:** **Week 2 (Auth, Facilities, Audit & Upload)** — Days 1–2 (Mon 21 – Tue 22 Dec) complete; `dev` is synced at `037da9e` (`feat/w2-be-audit-logs` PR open for `#24`).
 - **Merged Baseline (`dev` / Week 1 history on `main`):**
   - Initial scaffold (`e724ede`, `42af93e`): Repo hygiene (`.gitignore`, `.env.example`), 5-service strict-`.env` `docker-compose.yml`, FastAPI + Celery + `GET /api/v1/health` + `ReportTypeRegistry` (`BE-1`), and Vite/React/TS base with `frontend/Dockerfile` + `/api` proxy (`FE-2`)
   - Initial skills (`3691a82`) & PR #3 (`c507d4e`): `AGENTS.md`, initial 10 workspace skills, and Day 1 `afyacity-stack-dev` strict-`.env` Compose alignment
@@ -50,9 +50,11 @@ Consult authoritative sources in strict precedence order before changing scope, 
   - PR #19 (`e3776a0`): CI enabled on `dev` + `dev` enforced as default workflow branch (`main` untouched)
   - PR #20 (`bf5e25b`): Issue `#16` — locked Week 2 API contracts (`docs/milstone/second_week/week2_contracts.md`) and added synthetic 19-facility CSV template + format guide (`fixtures/facilities/mbeya_facilities_synthetic.csv`, `fixtures/facilities/README.md`) with pytest validation
   - PR #21 (`4a8a940`): Issue `#17` (`BE-W2-1`) — Argon2 password hashing, HS256 JWTs (`access` vs `mfa_challenge`), Fernet-encrypted mandatory/optional TOTP MFA, pooled Redis login/TOTP rate limiting, idempotent `seed_roles.py`, guarded `create_admin.py`, `/api/v1/auth/*`, OpenAPI sync, and 23 auth tests (`119` backend tests total)
+  - PR #22 (`7ff91cf`): Issue `#18` (`FE-W2-1`) — refined `authMiddleware`, race-free `AuthContext`, mobile-first `/login` & TOTP MFA setup (with scannable `QRCodeSVG` + manual fallback), role-based `ProtectedRoute` + `AppShell` nav gating, and 14 Vitest tests
+  - PR #25 (`037da9e`): Issue `#23` (`BE-W2-2`) — explicit-allowlist `RoleChecker` (zero implicit `admin` bypass), `ensure_facility_access()` with backup-approver window checks, shared `limit` pagination envelope, admin `/api/v1/users` (`POST`, `GET`, `PATCH` + `reset_totp`), OpenAPI sync, and RBAC/users pytest suites
 - **In Flight (Open PR targeting `dev`):**
-  - PR #22 on `feat/w2-fe-auth` (`Closes #18`, `FE-W2-1`): Refined `authMiddleware`, race-free `AuthContext`, mobile-first `/login` & TOTP MFA setup (with scannable `QRCodeSVG` + manual fallback), role-based `ProtectedRoute` + `AppShell` nav gating, 14 Vitest tests, and Week 2 Day 1 roadmap sync.
-- **Immediate Next Step:** Merge PR #22 into `dev` -> open & execute Week 2 Day 2 (Tue 22 Dec) issues: `BE-W2-2` (`RoleChecker` with zero implicit `admin` bypass, shared `limit` pagination envelope, `/api/v1/users`) and `BE-W2-3` (immutable `audit_logs` service & read-only `GET /api/v1/audit-logs`).
+  - `feat/w2-be-audit-logs` (`Closes #24`, `BE-W2-3`): Append-only `audit_logs` service with recursive PII/secret sanitizer, auth & user audit hooks, read-only `GET /api/v1/audit-logs` (`admin` & `evaluator` only), OpenAPI sync, `test_audit.py`, and Week 2 Day 2 roadmap sync.
+- **Immediate Next Step:** Merge the `#24` PR into `dev` -> open & execute Week 2 Day 3 (Wed 23 Dec) issues: `BE-W2-4` (`seed_facilities.py` + `/api/v1/facilities` + backup approvers), `BE-W2-5` (lightweight chunked resumable upload API + Fernet storage at rest), and `FE-W2-2` (mobile-first `/upload` page with file picker, Android camera capture & chunked upload).
 
 ### Session Start Check
 Run before starting work so you confirm branch, history, and dirty state:
@@ -83,9 +85,9 @@ git status -sb
 - [x] **Week 1 Sign-Off on `main`:** PR #14 merged (`12d5f7d`); CI (`backend`, `frontend`, `openapi-sync`) green, `docker compose up -d --build --wait` boots all 5 services healthy, `alembic upgrade head` -> `downgrade base` -> `upgrade head` succeeds, `GET /api/v1/health` returns `200`, and `http://localhost:5173` serves HTTP `200` via `/api` proxy. *(Summary: `docs/milstone/first_week/week1_summary.md`)*
 
 #### Week 2 (21–27 Dec 2026 — Christmas Week, Lower Capacity): Auth, Facilities, Upload
-- [ ] Auth & RBAC for all 8 roles (`lab_tech`, `lab_supervisor`, `facility_manager`, `cmoh`, `city_health_staff`, `clinician`, `admin`, `evaluator`); admin account provisioning; email/username + password login *(in progress: login/JWT/8-role seeding/Redis rate limiting merged in PR #21 and `/login` + route guards in PR #22; `RoleChecker` + `/api/v1/users` remaining in `BE-W2-2`)*
+- [x] Auth & RBAC for all 8 roles (`lab_tech`, `lab_supervisor`, `facility_manager`, `cmoh`, `city_health_staff`, `clinician`, `admin`, `evaluator`); admin account provisioning; email/username + password login *(merged across PR #21, PR #22, and PR #25)*
 - [x] TOTP MFA (mandatory for `admin` and `cmoh`, optional for others) *(merged backend in PR #21; scannable QR setup & verify UI in PR #22)*
-- [ ] Immutable `audit_logs` middleware recording auth, views, uploads, approvals, edits, and exports
+- [ ] Immutable `audit_logs` middleware recording auth, views, uploads, approvals, edits, and exports *(core append-only `audit_logs` service, auth/user audit hooks & read-only `GET /api/v1/audit-logs` in `#24` PR; backup-approver & upload audit hooks wire in `BE-W2-4`/`BE-W2-5`)*
 - [ ] Seed Mbeya 19-facility registry from CSV into `facilities` (PostGIS coordinates, `is_pilot` flag) + `facility_backup_approvers` endpoints
 - [ ] Lightweight chunked resumable upload API (`init` / `chunk` / `complete` with SHA-256 check), Fernet encrypted storage at rest, batch status machine (`uploaded` -> `parsing` -> `scrubbed` -> `extracting` -> `needs_review` -> `approved` / `rejected`)
 - [ ] Mobile-first `/upload` UI with file picker and direct Android phone camera capture over slow connections
@@ -162,11 +164,11 @@ Consult this map before creating new files so you extend existing modules instea
 | Area | Key Verified Paths |
 |---|---|
 | **Stack, Hygiene & CI** | `docker-compose.yml` (`postgres`, `redis`, `backend`, `worker`, `frontend`), `.env.example`, `.gitattributes`, `.github/workflows/ci.yml`, `storage/.gitkeep`, `website/README.md` |
-| **Backend Core** | `backend/pyproject.toml`, `backend/requirements.txt`, `backend/requirements-dev.txt`, `backend/app/main.py`, `backend/app/core/{config,db,security,rate_limit}.py`, `backend/app/worker/celery_app.py`, `backend/app/api/v1/{router,health,auth}.py`, `backend/app/schemas/{health,auth}.py`, `backend/app/services/auth.py`, `backend/scripts/{export_openapi,seed_roles,create_admin}.py` |
+| **Backend Core** | `backend/pyproject.toml`, `backend/requirements.txt`, `backend/requirements-dev.txt`, `backend/app/main.py`, `backend/app/core/{config,db,security,rate_limit,rbac}.py`, `backend/app/worker/celery_app.py`, `backend/app/api/v1/{router,health,auth,users,audit}.py`, `backend/app/schemas/{health,auth,pagination,users,audit}.py`, `backend/app/services/{auth,users,audit}.py`, `backend/scripts/{export_openapi,seed_roles,create_admin}.py` |
 | **Database (18 Tables)** | `backend/app/models/{__init__,auth,facility,vocabulary,ingestion,surveillance,governance,mixins}.py`, `backend/alembic/env.py`, `backend/alembic/versions/0001_initial_schema.py`, `docs/database-models.md` |
 | **AI & Report Types** | `backend/app/services/report_types.py`, `backend/app/services/llm/{__init__,base,guard,mock_provider,openai_provider,factory}.py`, `backend/app/schemas/llm.py` |
 | **OpenAPI, Docs & Fixtures** | `backend/scripts/export_openapi.py`, `backend/openapi.json`, `docs/milstone/second_week/week2_contracts.md`, `fixtures/synthetic/generate_fixtures.py`, `fixtures/synthetic/reports/` (7 EN/SW files across 6 formats), `fixtures/synthetic/ground_truth.json`, `fixtures/facilities/{README.md,mbeya_facilities_synthetic.csv}`, `fixtures/whonet/` |
-| **Backend Tests** | `backend/tests/{test_health,test_models_metadata,test_llm_provider,test_export_openapi,test_synthetic_fixtures,test_facility_csv_fixture,test_auth}.py` |
+| **Backend Tests** | `backend/tests/{test_health,test_models_metadata,test_llm_provider,test_export_openapi,test_synthetic_fixtures,test_facility_csv_fixture,test_auth,test_rbac,test_users,test_audit}.py` |
 | **Frontend** | `frontend/{Dockerfile,vite.config.ts,vitest.config.ts,.oxlintrc.json}`, `frontend/src/App.tsx` (React 19, Vite 8, TS 5.9, `oxlint`, Vitest 5; routes `/`, `/login`, `/upload`, `/review`, `/dashboard`, `/alerts`, `/metrics`, `/admin`), `frontend/src/context/{AuthContext.tsx,authState.ts}`, `frontend/src/components/{AppShell,ProtectedRoute}.tsx`, `frontend/src/pages/{HealthPage,LoginPage,DashboardPlaceholderPage,ModulePlaceholderPage}.tsx`, `frontend/src/api/{client.ts,schema.d.ts}`, `frontend/src/{App,Auth}.test.tsx` |
 
 ### 4. Guardrails, Out-of-Scope Boundaries & Skill Handoff
