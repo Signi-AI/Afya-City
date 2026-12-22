@@ -1,11 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.core.rate_limit import AuthRateLimiter, extract_client_ip, get_auth_rate_limiter
+from app.core.rbac import get_current_user, require_bearer_token
 from app.core.security import TOKEN_TYPE_ACCESS, TOKEN_TYPE_MFA_CHALLENGE
 from app.models.auth import User
 from app.schemas.auth import (
@@ -18,7 +18,6 @@ from app.schemas.auth import (
     TotpVerifyResponse,
 )
 from app.services.auth import (
-    BEARER_AUTH_HEADERS,
     AuthenticatedPrincipal,
     authenticate_token,
     authenticate_user_login,
@@ -28,31 +27,10 @@ from app.services.auth import (
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-bearer_scheme = HTTPBearer(auto_error=False)
-
-
-def _require_bearer_token(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
-) -> str:
-    if credentials is None or credentials.scheme.lower() != "bearer" or not credentials.credentials:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated.",
-            headers=BEARER_AUTH_HEADERS,
-        )
-    return credentials.credentials
-
-
-def get_current_user(
-    token: Annotated[str, Depends(_require_bearer_token)],
-    db: Annotated[Session, Depends(get_db)],
-) -> User:
-    principal = authenticate_token(db, token, allowed_token_types={TOKEN_TYPE_ACCESS})
-    return principal.user
 
 
 def get_totp_principal(
-    token: Annotated[str, Depends(_require_bearer_token)],
+    token: Annotated[str, Depends(require_bearer_token)],
     db: Annotated[Session, Depends(get_db)],
 ) -> AuthenticatedPrincipal:
     return authenticate_token(
