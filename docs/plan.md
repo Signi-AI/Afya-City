@@ -51,7 +51,7 @@ To finish in 8 weeks across the `signiAI` team, divide ownership into four paral
 | **4. DevOps & QA** | Docker Compose, GitHub Actions CI, OpenAPI-to-TS sync, synthetic multi-format fixtures, VPS provisioning, TLS, firewall, off-VPS encrypted backups & restore testing, UAT support |
 
 ### Team Git & Delivery Workflow
-- **Branching:** `main` stays deployable and protected; work on short-lived feature branches (`feat/week2-auth`, `feat/week3-ocr`, etc.) and merge via small PRs.
+- **Branching:** `dev` is the default branch (protected; leave `main` untouched for explicit releases only); work on short-lived feature branches (`feat/w2-be-auth`, `feat/w3-pii-scrubber`, etc.) branched from `dev` and merge into `dev` via small PRs.
 - **CI Gate:** Every PR must pass lint, unit/integration tests, Alembic migration checks, and OpenAPI-to-TypeScript drift checks before merge.
 - **Daily Cadence:** Small atomic commits + short end-of-day summary of what is done, what is blocked, and what is next.
 

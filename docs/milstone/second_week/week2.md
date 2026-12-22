@@ -188,13 +188,13 @@ Week 2 runs with **2 core engineering tracks** in parallel over **Christmas week
   - *Christmas week reduced capacity* -> keep chunked upload minimal; no `tus` server; no Week 3 parsing/OCR pull-in.
   - *Plaintext file leakage on disk* -> write temp chunks only during active upload, encrypt on `/complete` with `FILE_ENCRYPTION_KEY`, and delete temp chunks on both `/complete` and `/abort`.
   - *Hidden `admin` bypass in RBAC* -> enforce explicit role lists per route in `RoleChecker`; add negative RBAC tests.
-  - *`docs/milstone/` spelling & hygiene* -> keep existing directory spelling; never commit `.env`, real secrets, or real patient files; use feature branches (`feat/w2-be-auth`, `feat/w2-be-uploads`, `feat/w2-fe-upload`, etc.) with green CI before merging to `main`.
+  - *`docs/milstone/` spelling & hygiene* -> keep existing directory spelling; never commit `.env`, real secrets, or real patient files; use feature branches (`feat/w2-be-auth`, `feat/w2-be-uploads`, `feat/w2-fe-upload`, etc.) branched from `dev` with green CI before merging to `dev` (never touch `main`).
 
 ---
 
 ## 6. Week 2 Sign-Off Checklist
 
-All items must pass on `main` by **Sunday 27 Dec 2026**:
+All items must pass on `dev` by **Sunday 27 Dec 2026**:
 
 - [ ] All 8 roles seeded idempotently with `requires_totp=True` for `admin` and `cmoh`.
 - [ ] `admin` and `cmoh` are blocked from session endpoints until TOTP verification succeeds; inactive users receive `403`.
@@ -203,5 +203,5 @@ All items must pass on `main` by **Sunday 27 Dec 2026**:
 - [ ] Chunked upload (`init` / `chunk` / `complete` / `abort`) verifies SHA-256, encrypts raw files at rest (`.enc`), removes temp chunks, sets `status = "uploaded"`, and enqueues Celery with only `batch_id`.
 - [ ] Every auth, user, backup-approver, and upload action creates an immutable `audit_logs` entry containing zero raw PII or secrets.
 - [ ] A `lab_tech` can log in on a `360px` mobile viewport, upload a weekly report (file or camera capture), and see it listed as `uploaded`.
-- [ ] `ruff check`, `pytest -q`, `npm run lint`, `npx tsc -b --noEmit`, `npm test`, `npm run build`, OpenAPI sync, and GitHub Actions CI (`backend`, `frontend`, `openapi-sync`) are all green on `main`.
+- [ ] `ruff check`, `pytest -q`, `npm run lint`, `npx tsc -b --noEmit`, `npm test`, `npm run build`, OpenAPI sync, and GitHub Actions CI (`backend`, `frontend`, `openapi-sync`) are all green on `dev`.
 - [ ] Update `.agents/skills/afyacity-project-roadmap-and-progress/SKILL.md` checkmarks upon Week 2 sign-off.
