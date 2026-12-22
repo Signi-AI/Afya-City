@@ -35,7 +35,7 @@ Consult authoritative sources in strict precedence order before changing scope, 
 ### Current Status Snapshot
 - **Timeline:** 11 Dec 2026 (scaffold) / 14 Dec 2026 (Week 1) -> **12 Feb 2027** (8 build weeks + 5-day UAT buffer).
 - **Branching Policy:** **`dev` is the official default branch** (protected; PRs required). **Never touch `main`** — leave `main` untouched for explicit releases only. All Week 2+ feature/chore branches start from `dev` and merge into `dev` via PRs with green CI.
-- **Active Phase:** **Week 2 (Auth, Facilities, Audit & Upload)** — Week 1 (Foundation) is signed off; `dev` is synced at `9c5162e`.
+- **Active Phase:** **Week 2 (Auth, Facilities, Audit & Upload)** — Day 1 (Mon 21 Dec) complete; `dev` is synced at `4a8a940` (PR #22 open for `#18`).
 - **Merged Baseline (`dev` / Week 1 history on `main`):**
   - Initial scaffold (`e724ede`, `42af93e`): Repo hygiene (`.gitignore`, `.env.example`), 5-service strict-`.env` `docker-compose.yml`, FastAPI + Celery + `GET /api/v1/health` + `ReportTypeRegistry` (`BE-1`), and Vite/React/TS base with `frontend/Dockerfile` + `/api` proxy (`FE-2`)
   - Initial skills (`3691a82`) & PR #3 (`c507d4e`): `AGENTS.md`, initial 10 workspace skills, and Day 1 `afyacity-stack-dev` strict-`.env` Compose alignment
@@ -47,9 +47,12 @@ Consult authoritative sources in strict precedence order before changing scope, 
   - PR #13 (`d19a0a5`): Frontend `oxlint`, strict `tsc`, and Vitest + React Testing Library smoke tests (`FE-4`)
   - PR #14 (`12d5f7d`): GitHub Actions CI (`.github/workflows/ci.yml` — `BE-6` & `FE-5`, `backend`, `frontend`, `openapi-sync`) + `afyacity-project-roadmap-and-progress` skill
   - PR #15 (`9c5162e`): Week 1 summary (`docs/milstone/first_week/week1_summary.md`) and Week 2 milestone (`docs/milstone/second_week/week2.md`)
+  - PR #19 (`e3776a0`): CI enabled on `dev` + `dev` enforced as default workflow branch (`main` untouched)
+  - PR #20 (`bf5e25b`): Issue `#16` — locked Week 2 API contracts (`docs/milstone/second_week/week2_contracts.md`) and added synthetic 19-facility CSV template + format guide (`fixtures/facilities/mbeya_facilities_synthetic.csv`, `fixtures/facilities/README.md`) with pytest validation
+  - PR #21 (`4a8a940`): Issue `#17` (`BE-W2-1`) — Argon2 password hashing, HS256 JWTs (`access` vs `mfa_challenge`), Fernet-encrypted mandatory/optional TOTP MFA, pooled Redis login/TOTP rate limiting, idempotent `seed_roles.py`, guarded `create_admin.py`, `/api/v1/auth/*`, OpenAPI sync, and 23 auth tests (`119` backend tests total)
 - **In Flight (Open PR targeting `dev`):**
-  - PR #19 on `chore/w2-dev-workflow-ci`: Update `.github/workflows/ci.yml` to check pushes/PRs to `dev` (and `main`) without cancelling post-merge `push` runs, and align `AGENTS.md`, skills, and docs to `dev` as the default branch (leaving `main` untouched).
-- **Immediate Next Step:** Merge PR #19 (`chore/w2-dev-workflow-ci`) into `dev` -> execute Week 2 Day 1 (Mon 21 Dec) issues: `#16` (API contract sync + Mbeya 19-facility CSV check), `#17` (`BE-W2-1` Auth/TOTP), and `#18` (`FE-W2-1` AuthContext/Login).
+  - PR #22 on `feat/w2-fe-auth` (`Closes #18`, `FE-W2-1`): Refined `authMiddleware`, race-free `AuthContext`, mobile-first `/login` & TOTP MFA setup (with scannable `QRCodeSVG` + manual fallback), role-based `ProtectedRoute` + `AppShell` nav gating, 14 Vitest tests, and Week 2 Day 1 roadmap sync.
+- **Immediate Next Step:** Merge PR #22 into `dev` -> open & execute Week 2 Day 2 (Tue 22 Dec) issues: `BE-W2-2` (`RoleChecker` with zero implicit `admin` bypass, shared `limit` pagination envelope, `/api/v1/users`) and `BE-W2-3` (immutable `audit_logs` service & read-only `GET /api/v1/audit-logs`).
 
 ### Session Start Check
 Run before starting work so you confirm branch, history, and dirty state:
@@ -80,8 +83,8 @@ git status -sb
 - [x] **Week 1 Sign-Off on `main`:** PR #14 merged (`12d5f7d`); CI (`backend`, `frontend`, `openapi-sync`) green, `docker compose up -d --build --wait` boots all 5 services healthy, `alembic upgrade head` -> `downgrade base` -> `upgrade head` succeeds, `GET /api/v1/health` returns `200`, and `http://localhost:5173` serves HTTP `200` via `/api` proxy. *(Summary: `docs/milstone/first_week/week1_summary.md`)*
 
 #### Week 2 (21–27 Dec 2026 — Christmas Week, Lower Capacity): Auth, Facilities, Upload
-- [ ] Auth & RBAC for all 8 roles (`lab_tech`, `lab_supervisor`, `facility_manager`, `cmoh`, `city_health_staff`, `clinician`, `admin`, `evaluator`); admin account provisioning; email/username + password login
-- [ ] TOTP MFA (mandatory for `admin` and `cmoh`, optional for others)
+- [ ] Auth & RBAC for all 8 roles (`lab_tech`, `lab_supervisor`, `facility_manager`, `cmoh`, `city_health_staff`, `clinician`, `admin`, `evaluator`); admin account provisioning; email/username + password login *(in progress: login/JWT/8-role seeding/Redis rate limiting merged in PR #21 and `/login` + route guards in PR #22; `RoleChecker` + `/api/v1/users` remaining in `BE-W2-2`)*
+- [x] TOTP MFA (mandatory for `admin` and `cmoh`, optional for others) *(merged backend in PR #21; scannable QR setup & verify UI in PR #22)*
 - [ ] Immutable `audit_logs` middleware recording auth, views, uploads, approvals, edits, and exports
 - [ ] Seed Mbeya 19-facility registry from CSV into `facilities` (PostGIS coordinates, `is_pilot` flag) + `facility_backup_approvers` endpoints
 - [ ] Lightweight chunked resumable upload API (`init` / `chunk` / `complete` with SHA-256 check), Fernet encrypted storage at rest, batch status machine (`uploaded` -> `parsing` -> `scrubbed` -> `extracting` -> `needs_review` -> `approved` / `rejected`)
@@ -146,7 +149,7 @@ Check upcoming external blockers at least one week ahead so work never stalls:
 
 | Needed By | External Input | Owner | Blocks | Status |
 |---|---|---|---|---|
-| **Week 2 (21 Dec)** | Mbeya 19-facility CSV (type, ward, lat/lng, `is_pilot`, DHIS2 ID if known) | Alfred | Facility seeding (`fixtures/facilities/`) & PostGIS map | `[ ]` Pending |
+| **Week 2 (21 Dec)** | Mbeya 19-facility CSV (type, ward, lat/lng, `is_pilot`, DHIS2 ID if known) | Alfred | Facility seeding (`fixtures/facilities/`) & PostGIS map | `[ ]` Pending *(unblocked via synthetic template `fixtures/facilities/mbeya_facilities_synthetic.csv` — PR #20)* |
 | **Week 3 (28 Dec)** *(rec.)* | 3–5 anonymized real sample reports (EN/SW layouts) | Alfred | Real-world OCR & PII regex tuning | `[ ]` Pending |
 | **Week 4 (4 Jan)** | OpenAI API key + exact live `LLM_MODEL` string | Alfred | Live GPT-6 extraction & eval | `[ ]` Pending |
 | **Week 6 (18 Jan)** | VPS SSH access (`4 vCPU / 8 GB / 80 GB`), DNS, backup target, UAT booking | Alfred | On-time Week 8 deploy & UAT | `[ ]` Pending |
@@ -159,12 +162,12 @@ Consult this map before creating new files so you extend existing modules instea
 | Area | Key Verified Paths |
 |---|---|
 | **Stack, Hygiene & CI** | `docker-compose.yml` (`postgres`, `redis`, `backend`, `worker`, `frontend`), `.env.example`, `.gitattributes`, `.github/workflows/ci.yml`, `storage/.gitkeep`, `website/README.md` |
-| **Backend Core** | `backend/pyproject.toml`, `backend/requirements.txt`, `backend/requirements-dev.txt`, `backend/app/main.py`, `backend/app/core/{config,db}.py`, `backend/app/worker/celery_app.py`, `backend/app/api/v1/health.py`, `backend/app/schemas/health.py` |
+| **Backend Core** | `backend/pyproject.toml`, `backend/requirements.txt`, `backend/requirements-dev.txt`, `backend/app/main.py`, `backend/app/core/{config,db,security,rate_limit}.py`, `backend/app/worker/celery_app.py`, `backend/app/api/v1/{router,health,auth}.py`, `backend/app/schemas/{health,auth}.py`, `backend/app/services/auth.py`, `backend/scripts/{export_openapi,seed_roles,create_admin}.py` |
 | **Database (18 Tables)** | `backend/app/models/{__init__,auth,facility,vocabulary,ingestion,surveillance,governance,mixins}.py`, `backend/alembic/env.py`, `backend/alembic/versions/0001_initial_schema.py`, `docs/database-models.md` |
 | **AI & Report Types** | `backend/app/services/report_types.py`, `backend/app/services/llm/{__init__,base,guard,mock_provider,openai_provider,factory}.py`, `backend/app/schemas/llm.py` |
-| **OpenAPI & Fixtures** | `backend/scripts/export_openapi.py`, `backend/openapi.json`, `fixtures/synthetic/generate_fixtures.py`, `fixtures/synthetic/reports/` (7 EN/SW files across 6 formats), `fixtures/synthetic/ground_truth.json`, `fixtures/facilities/`, `fixtures/whonet/` |
-| **Backend Tests** | `backend/tests/{test_health,test_models_metadata,test_llm_provider,test_export_openapi,test_synthetic_fixtures}.py` |
-| **Frontend** | `frontend/{Dockerfile,vite.config.ts,vitest.config.ts,.oxlintrc.json}`, `frontend/src/App.tsx` (React 19, Vite 8, TS 5.9, `oxlint`, Vitest 5; routes `/`, `/upload`, `/review`, `/dashboard`, `/alerts`, `/metrics`, `/admin`), `frontend/src/components/AppShell.tsx`, `frontend/src/pages/{HealthPage,DashboardPlaceholderPage,ModulePlaceholderPage}.tsx`, `frontend/src/api/{client.ts,schema.d.ts}`, `frontend/src/App.test.tsx` |
+| **OpenAPI, Docs & Fixtures** | `backend/scripts/export_openapi.py`, `backend/openapi.json`, `docs/milstone/second_week/week2_contracts.md`, `fixtures/synthetic/generate_fixtures.py`, `fixtures/synthetic/reports/` (7 EN/SW files across 6 formats), `fixtures/synthetic/ground_truth.json`, `fixtures/facilities/{README.md,mbeya_facilities_synthetic.csv}`, `fixtures/whonet/` |
+| **Backend Tests** | `backend/tests/{test_health,test_models_metadata,test_llm_provider,test_export_openapi,test_synthetic_fixtures,test_facility_csv_fixture,test_auth}.py` |
+| **Frontend** | `frontend/{Dockerfile,vite.config.ts,vitest.config.ts,.oxlintrc.json}`, `frontend/src/App.tsx` (React 19, Vite 8, TS 5.9, `oxlint`, Vitest 5; routes `/`, `/login`, `/upload`, `/review`, `/dashboard`, `/alerts`, `/metrics`, `/admin`), `frontend/src/context/{AuthContext.tsx,authState.ts}`, `frontend/src/components/{AppShell,ProtectedRoute}.tsx`, `frontend/src/pages/{HealthPage,LoginPage,DashboardPlaceholderPage,ModulePlaceholderPage}.tsx`, `frontend/src/api/{client.ts,schema.d.ts}`, `frontend/src/{App,Auth}.test.tsx` |
 
 ### 4. Guardrails, Out-of-Scope Boundaries & Skill Handoff
 

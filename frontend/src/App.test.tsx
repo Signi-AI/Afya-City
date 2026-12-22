@@ -2,13 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import App from './App'
-import { apiClient } from './api/client'
+import { ACCESS_TOKEN_KEY, apiClient } from './api/client'
 import type { components } from './api/schema'
 
 type HealthResponse = components['schemas']['HealthResponse']
+type CurrentUserResponse = components['schemas']['CurrentUserResponse']
 
 const HEALTHY_PAYLOAD: HealthResponse = {
   status: 'ok',
@@ -28,6 +29,20 @@ const DEGRADED_PAYLOAD: HealthResponse = {
   llm_provider: 'mock',
   llm_model: 'gpt-6',
   active_report_types: ['amr_culture'],
+}
+
+const LAB_TECH_USER: CurrentUserResponse = {
+  id: '11111111-1111-1111-1111-111111111111',
+  username: 'labtech1',
+  email: 'labtech1@afyacity.test',
+  full_name: 'Sample Lab Tech',
+  role_key: 'lab_tech',
+  role_name: 'Lab Technician',
+  facility_id: '22222222-2222-2222-2222-222222222222',
+  is_active: true,
+  requires_totp: false,
+  totp_enabled: false,
+  last_login_at: '2026-12-22T10:00:00Z',
 }
 
 function mockGetResult(result: unknown): Awaited<ReturnType<typeof apiClient.GET>> {
@@ -54,7 +69,12 @@ function renderApp(initialEntries: string[] = ['/']) {
 }
 
 describe('App', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
   afterEach(() => {
+    localStorage.clear()
     vi.restoreAllMocks()
   })
 
@@ -126,25 +146,36 @@ describe('App', () => {
     expect(getSpy).toHaveBeenNthCalledWith(2, '/api/v1/health', expect.any(Object))
   })
 
-  it('renders primary navigation links and placeholder routes', () => {
+  it('redirects unauthenticated protected routes to /login and shows minimal nav', () => {
     renderApp(['/upload'])
 
+    expect(screen.getByRole('heading', { name: 'Sign in to AfyaCity AI' })).toBeInTheDocument()
+
     const nav = screen.getByRole('navigation', { name: 'Primary' })
-    const expectedLinks = [
-      ['Health', '/'],
-      ['Upload', '/upload'],
-      ['Review', '/review'],
-      ['Dashboard', '/dashboard'],
-      ['Alerts', '/alerts'],
-      ['Metrics', '/metrics'],
-      ['Admin', '/admin'],
-    ] as const
+    expect(within(nav).getByRole('link', { name: 'Health' })).toHaveAttribute('href', '/')
+    expect(within(nav).getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login')
+    expect(within(nav).queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument()
+  })
 
-    for (const [label, href] of expectedLinks) {
-      expect(within(nav).getByRole('link', { name: label })).toHaveAttribute('href', href)
-    }
+  it('renders authorized nav links and protected page for authenticated lab_tech', async () => {
+    localStorage.setItem(ACCESS_TOKEN_KEY, 'valid-lab-tech-token')
+    vi.spyOn(apiClient, 'GET').mockResolvedValue(
+      mockGetResult({
+        data: LAB_TECH_USER,
+        error: undefined,
+        response: new Response(null, { status: 200 }),
+      }),
+    )
 
-    expect(screen.getByRole('heading', { name: 'Upload Report' })).toBeInTheDocument()
+    renderApp(['/upload'])
+
+    expect(await screen.findByRole('heading', { name: 'Upload Report' })).toBeInTheDocument()
     expect(screen.getByText('Week 2')).toBeInTheDocument()
+
+    const nav = screen.getByRole('navigation', { name: 'Primary' })
+    expect(within(nav).getByRole('link', { name: 'Health' })).toHaveAttribute('href', '/')
+    expect(within(nav).getByRole('link', { name: 'Upload' })).toHaveAttribute('href', '/upload')
+    expect(within(nav).getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/review')
+    expect(within(nav).queryByRole('link', { name: 'Admin' })).not.toBeInTheDocument()
   })
 })

@@ -1,5 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 
+import { canAccessRoute, useAuth } from '../context/authState'
+
 const NAV_ITEMS = [
   { to: '/', label: 'Health', end: true },
   { to: '/upload', label: 'Upload', end: false },
@@ -11,6 +13,12 @@ const NAV_ITEMS = [
 ] as const
 
 export default function AppShell() {
+  const { user, logout } = useAuth()
+
+  const visibleItems = user
+    ? NAV_ITEMS.filter((item) => item.to === '/' || canAccessRoute(user.role_key, item.to))
+    : [NAV_ITEMS[0], { to: '/login', label: 'Sign in', end: true } as const]
+
   return (
     <div className="app-shell">
       <header className="top-bar">
@@ -21,10 +29,22 @@ export default function AppShell() {
             Early-warning antimicrobial resistance (AMR) surveillance platform
           </p>
         </div>
+
+        {user && (
+          <div className="user-session-bar">
+            <div className="user-session-meta">
+              <span className="user-name">{user.full_name}</span>
+              <span className="user-role">{user.role_name}</span>
+            </div>
+            <button type="button" className="btn-header" onClick={() => void logout()}>
+              Sign out
+            </button>
+          </div>
+        )}
       </header>
 
       <nav className="primary-nav" aria-label="Primary">
-        {NAV_ITEMS.map((item) => (
+        {visibleItems.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
