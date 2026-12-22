@@ -47,7 +47,8 @@ jobs:
       LLM_PROVIDER: mock
       LLM_MODEL: gpt-6
       PII_HASH_SALT: ci_synthetic_salt
-      SECRET_KEY: ci_secret_key
+      SECRET_KEY: ci_synthetic_secret_key_for_jwt_signing_at_least_32_bytes
+      FILE_ENCRYPTION_KEY: Y2ktc3ludGhldGljLWZlcm5ldC1rZXktMzItYnl0ZXM=
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
