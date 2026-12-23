@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     pii_hash_salt: str = "change_me_never_store_in_db"
     file_encryption_key: str = "change_me_generate_fernet_key"
     upload_storage_dir: str = "/app/storage"
+    max_upload_bytes: int = Field(default=26_214_400, ge=1)
+    upload_chunk_size_bytes: int = Field(default=1_048_576, ge=1)
     raw_file_retention_days: int = 30
 
     llm_provider: str = "mock"

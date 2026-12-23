@@ -214,6 +214,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/uploads/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Upload Batches Endpoint */
+        get: operations["list_upload_batches_endpoint_api_v1_uploads_batches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/init": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Init Upload Endpoint */
+        post: operations["init_upload_endpoint_api_v1_uploads_init_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{batch_id}/abort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Abort Upload Endpoint */
+        post: operations["abort_upload_endpoint_api_v1_uploads__batch_id__abort_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{batch_id}/chunks/{chunk_index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Upload Chunk Endpoint */
+        put: operations["upload_chunk_endpoint_api_v1_uploads__batch_id__chunks__chunk_index__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/uploads/{batch_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete Upload Endpoint */
+        post: operations["complete_upload_endpoint_api_v1_uploads__batch_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users": {
         parameters: {
             query?: never;
@@ -349,6 +434,16 @@ export interface components {
             is_active?: boolean | null;
             /** Starts At */
             starts_at?: string | null;
+        };
+        /** Body_upload_chunk_endpoint_api_v1_uploads__batch_id__chunks__chunk_index__put */
+        Body_upload_chunk_endpoint_api_v1_uploads__batch_id__chunks__chunk_index__put: {
+            /**
+             * Chunk
+             * Format: binary
+             */
+            chunk: string;
+            /** Chunk Sha256 */
+            chunk_sha256: string;
         };
         /** CurrentUserResponse */
         CurrentUserResponse: {
@@ -608,6 +703,23 @@ export interface components {
             /** Total Pages */
             total_pages: number;
         };
+        /** PaginatedResponse[UploadBatchResponse] */
+        PaginatedResponse_UploadBatchResponse_: {
+            /** Counts */
+            counts?: {
+                [key: string]: number;
+            } | null;
+            /** Items */
+            items: components["schemas"]["UploadBatchResponse"][];
+            /** Limit */
+            limit: number;
+            /** Page */
+            page: number;
+            /** Total */
+            total: number;
+            /** Total Pages */
+            total_pages: number;
+        };
         /** PaginatedResponse[UserResponse] */
         PaginatedResponse_UserResponse_: {
             /** Counts */
@@ -676,6 +788,148 @@ export interface components {
              * @constant
              */
             token_type: "bearer";
+        };
+        /** UploadBatchResponse */
+        UploadBatchResponse: {
+            /** Content Type */
+            content_type: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Facility Id
+             * Format: uuid
+             */
+            facility_id: string;
+            /** File Sha256 */
+            file_sha256?: string | null;
+            /** File Size Bytes */
+            file_size_bytes: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Original Filename */
+            original_filename: string;
+            /** Received Chunks */
+            received_chunks: number;
+            /** Report Type */
+            report_type: string;
+            /** Reporting Week Start */
+            reporting_week_start?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "uploaded" | "parsing" | "scrubbed" | "extracting" | "needs_review" | "approved" | "rejected";
+            /** Total Chunks */
+            total_chunks: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /**
+             * Upload State
+             * @enum {string}
+             */
+            upload_state: "uploading" | "completed" | "failed" | "aborted";
+            /**
+             * Uploaded By User Id
+             * Format: uuid
+             */
+            uploaded_by_user_id: string;
+        };
+        /** UploadChunkResponse */
+        UploadChunkResponse: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Chunk Index */
+            chunk_index: number;
+            /** Chunk Sha256 */
+            chunk_sha256: string;
+            /** Chunk Size Bytes */
+            chunk_size_bytes: number;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /** Received Chunks */
+            received_chunks: number;
+            /** Total Chunks */
+            total_chunks: number;
+        };
+        /** UploadCompleteRequest */
+        UploadCompleteRequest: {
+            /** File Sha256 */
+            file_sha256: string;
+        };
+        /** UploadInitRequest */
+        UploadInitRequest: {
+            /** Chunk Size Bytes */
+            chunk_size_bytes?: number | null;
+            /** Content Type */
+            content_type: string;
+            /** Facility Id */
+            facility_id?: string | null;
+            /** File Size Bytes */
+            file_size_bytes: number;
+            /** Original Filename */
+            original_filename: string;
+            /**
+             * Report Type
+             * @default amr_culture
+             */
+            report_type: string;
+            /** Reporting Week Start */
+            reporting_week_start?: string | null;
+        };
+        /** UploadInitResponse */
+        UploadInitResponse: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Chunk Size Bytes */
+            chunk_size_bytes: number;
+            /** Content Type */
+            content_type: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Facility Id
+             * Format: uuid
+             */
+            facility_id: string;
+            /** File Size Bytes */
+            file_size_bytes: number;
+            /** Original Filename */
+            original_filename: string;
+            /** Report Type */
+            report_type: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "uploaded" | "parsing" | "scrubbed" | "extracting" | "needs_review" | "approved" | "rejected";
+            /** Total Chunks */
+            total_chunks: number;
+            /**
+             * Upload State
+             * @enum {string}
+             */
+            upload_state: "uploading" | "completed" | "failed" | "aborted";
         };
         /** UserCreate */
         UserCreate: {
@@ -1223,6 +1477,180 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    list_upload_batches_endpoint_api_v1_uploads_batches_get: {
+        parameters: {
+            query?: {
+                facility_id?: string | null;
+                upload_state?: ("uploading" | "completed" | "failed" | "aborted") | null;
+                status?: ("uploaded" | "parsing" | "scrubbed" | "extracting" | "needs_review" | "approved" | "rejected") | null;
+                report_type?: string | null;
+                page?: number;
+                limit?: number;
+                search?: string | null;
+                sort_by?: string;
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_UploadBatchResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    init_upload_endpoint_api_v1_uploads_init_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadInitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadInitResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    abort_upload_endpoint_api_v1_uploads__batch_id__abort_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadBatchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_chunk_endpoint_api_v1_uploads__batch_id__chunks__chunk_index__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+                chunk_index: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_chunk_endpoint_api_v1_uploads__batch_id__chunks__chunk_index__put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadChunkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    complete_upload_endpoint_api_v1_uploads__batch_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadBatchResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
