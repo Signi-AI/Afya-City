@@ -27,6 +27,9 @@ AUDIT_ACTION_FACILITY_UPDATED = "facility.updated"
 AUDIT_ACTION_BACKUP_APPROVER_ASSIGNED = "facility.backup_approver_assigned"
 AUDIT_ACTION_BACKUP_APPROVER_UPDATED = "facility.backup_approver_updated"
 AUDIT_ACTION_BACKUP_APPROVER_REMOVED = "facility.backup_approver_removed"
+AUDIT_ACTION_UPLOAD_INIT = "upload.init"
+AUDIT_ACTION_UPLOAD_COMPLETED = "upload.completed"
+AUDIT_ACTION_UPLOAD_ABORTED = "upload.aborted"
 
 AUDIT_SORT_COLUMNS = {
     "created_at": AuditLog.created_at,
