@@ -22,6 +22,11 @@ AUDIT_ACTION_LOGOUT = "auth.logout"
 AUDIT_ACTION_USER_CREATED = "user.created"
 AUDIT_ACTION_USER_UPDATED = "user.updated"
 AUDIT_ACTION_USER_TOTP_RESET = "user.totp_reset"
+AUDIT_ACTION_FACILITY_CREATED = "facility.created"
+AUDIT_ACTION_FACILITY_UPDATED = "facility.updated"
+AUDIT_ACTION_BACKUP_APPROVER_ASSIGNED = "facility.backup_approver_assigned"
+AUDIT_ACTION_BACKUP_APPROVER_UPDATED = "facility.backup_approver_updated"
+AUDIT_ACTION_BACKUP_APPROVER_REMOVED = "facility.backup_approver_removed"
 
 AUDIT_SORT_COLUMNS = {
     "created_at": AuditLog.created_at,

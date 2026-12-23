@@ -65,7 +65,12 @@ def ensure_facility_access(
     if user.facility_id == target_facility_id:
         return
 
-    if allow_backup_approver and db is not None:
+    if (
+        allow_backup_approver
+        and db is not None
+        and user.is_active
+        and user.role.key == "lab_supervisor"
+    ):
         now = datetime.now(UTC)
         backup_assignment_id = db.scalar(
             select(FacilityBackupApprover.id)
