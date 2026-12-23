@@ -123,6 +123,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/facilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Facilities Endpoint */
+        get: operations["list_facilities_endpoint_api_v1_facilities_get"];
+        put?: never;
+        /** Create Facility Endpoint */
+        post: operations["create_facility_endpoint_api_v1_facilities_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facilities/{facility_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Facility Endpoint */
+        get: operations["get_facility_endpoint_api_v1_facilities__facility_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Facility Endpoint */
+        patch: operations["update_facility_endpoint_api_v1_facilities__facility_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/facilities/{facility_id}/backup-approvers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Backup Approver Endpoint */
+        post: operations["create_backup_approver_endpoint_api_v1_facilities__facility_id__backup_approvers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facilities/{facility_id}/backup-approvers/{assignment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Backup Approver Endpoint */
+        delete: operations["delete_backup_approver_endpoint_api_v1_facilities__facility_id__backup_approvers__assignment_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Backup Approver Endpoint */
+        patch: operations["update_backup_approver_endpoint_api_v1_facilities__facility_id__backup_approvers__assignment_id__patch"];
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -211,6 +282,74 @@ export interface components {
             /** Resource Type */
             resource_type: string;
         };
+        /** BackupApproverCreate */
+        BackupApproverCreate: {
+            /** Ends At */
+            ends_at?: string | null;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /** Starts At */
+            starts_at?: string | null;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
+        /** BackupApproverResponse */
+        BackupApproverResponse: {
+            /** Assigned By User Id */
+            assigned_by_user_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ends At */
+            ends_at: string | null;
+            /**
+             * Facility Id
+             * Format: uuid
+             */
+            facility_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Starts At */
+            starts_at: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** User Email */
+            user_email: string;
+            /** User Full Name */
+            user_full_name: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** User Username */
+            user_username: string;
+        };
+        /** BackupApproverUpdate */
+        BackupApproverUpdate: {
+            /** Ends At */
+            ends_at?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Starts At */
+            starts_at?: string | null;
+        };
         /** CurrentUserResponse */
         CurrentUserResponse: {
             /** Email */
@@ -238,6 +377,137 @@ export interface components {
             totp_enabled: boolean;
             /** Username */
             username: string;
+        };
+        /** FacilityCreate */
+        FacilityCreate: {
+            /** Code */
+            code: string;
+            /** Dhis2 Org Unit Id */
+            dhis2_org_unit_id?: string | null;
+            /**
+             * Facility Type
+             * @enum {string}
+             */
+            facility_type: "hospital" | "health_centre" | "dispensary";
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            /**
+             * Is Pilot
+             * @default false
+             */
+            is_pilot: boolean;
+            /** Lat */
+            lat?: number | null;
+            /** Lng */
+            lng?: number | null;
+            /** Name */
+            name: string;
+            /** Ward */
+            ward?: string | null;
+        };
+        /** FacilityDetailResponse */
+        FacilityDetailResponse: {
+            /** Backup Approvers */
+            backup_approvers?: components["schemas"]["BackupApproverResponse"][];
+            /** Code */
+            code: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Dhis2 Org Unit Id */
+            dhis2_org_unit_id: string | null;
+            /**
+             * Facility Type
+             * @enum {string}
+             */
+            facility_type: "hospital" | "health_centre" | "dispensary";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Pilot */
+            is_pilot: boolean;
+            /** Lat */
+            lat: number | null;
+            /** Lng */
+            lng: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Ward */
+            ward: string | null;
+        };
+        /** FacilityResponse */
+        FacilityResponse: {
+            /** Code */
+            code: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Dhis2 Org Unit Id */
+            dhis2_org_unit_id: string | null;
+            /**
+             * Facility Type
+             * @enum {string}
+             */
+            facility_type: "hospital" | "health_centre" | "dispensary";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Is Pilot */
+            is_pilot: boolean;
+            /** Lat */
+            lat: number | null;
+            /** Lng */
+            lng: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Ward */
+            ward: string | null;
+        };
+        /** FacilityUpdate */
+        FacilityUpdate: {
+            /** Code */
+            code?: string | null;
+            /** Dhis2 Org Unit Id */
+            dhis2_org_unit_id?: string | null;
+            /** Facility Type */
+            facility_type?: ("hospital" | "health_centre" | "dispensary") | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Is Pilot */
+            is_pilot?: boolean | null;
+            /** Lat */
+            lat?: number | null;
+            /** Lng */
+            lng?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Ward */
+            ward?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -312,6 +582,23 @@ export interface components {
             } | null;
             /** Items */
             items: components["schemas"]["AuditLogResponse"][];
+            /** Limit */
+            limit: number;
+            /** Page */
+            page: number;
+            /** Total */
+            total: number;
+            /** Total Pages */
+            total_pages: number;
+        };
+        /** PaginatedResponse[FacilityResponse] */
+        PaginatedResponse_FacilityResponse_: {
+            /** Counts */
+            counts?: {
+                [key: string]: number;
+            } | null;
+            /** Items */
+            items: components["schemas"]["FacilityResponse"][];
             /** Limit */
             limit: number;
             /** Page */
@@ -660,6 +947,244 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TotpVerifyResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_facilities_endpoint_api_v1_facilities_get: {
+        parameters: {
+            query?: {
+                facility_type?: ("hospital" | "health_centre" | "dispensary") | null;
+                is_pilot?: boolean | null;
+                is_active?: boolean | null;
+                page?: number;
+                limit?: number;
+                search?: string | null;
+                sort_by?: string;
+                order?: "asc" | "desc";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedResponse_FacilityResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_facility_endpoint_api_v1_facilities_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FacilityCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacilityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_facility_endpoint_api_v1_facilities__facility_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facility_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacilityDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_facility_endpoint_api_v1_facilities__facility_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facility_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FacilityUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacilityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_backup_approver_endpoint_api_v1_facilities__facility_id__backup_approvers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facility_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupApproverCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupApproverResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_backup_approver_endpoint_api_v1_facilities__facility_id__backup_approvers__assignment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facility_id: string;
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_backup_approver_endpoint_api_v1_facilities__facility_id__backup_approvers__assignment_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facility_id: string;
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupApproverUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupApproverResponse"];
                 };
             };
             /** @description Validation Error */
