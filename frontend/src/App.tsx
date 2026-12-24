@@ -8,6 +8,7 @@ import { ROUTE_ALLOWED_ROLES } from './context/authState'
 import HealthPage from './pages/HealthPage'
 import LoginPage from './pages/LoginPage'
 import ModulePlaceholderPage from './pages/ModulePlaceholderPage'
+import UploadPage from './pages/UploadPage'
 
 const DashboardPlaceholderPage = lazy(() => import('./pages/DashboardPlaceholderPage'))
 
@@ -22,12 +23,7 @@ export default function App() {
             path="/upload"
             element={
               <ProtectedRoute allowedRoles={ROUTE_ALLOWED_ROLES['/upload']}>
-                <ModulePlaceholderPage
-                  title="Upload Report"
-                  routePath="/upload"
-                  scheduledWeek="Week 2"
-                  summary="Resumable chunked report uploader and Android phone camera capture for weekly facility submissions."
-                />
+                <UploadPage />
               </ProtectedRoute>
             }
           />
