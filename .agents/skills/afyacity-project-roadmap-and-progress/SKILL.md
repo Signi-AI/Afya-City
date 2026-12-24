@@ -182,9 +182,9 @@ Never compromise these invariants as the codebase grows:
 5. **Explicitly Out of Scope (2-Month Pilot):** Resident health messaging UI/API (`resident_messages` stays schema-only), local languages (Kinyakyusa/Bena/Safwa), live DHIS2 sync (mock adapter only), SMS/WhatsApp, full offline PWA, cholera pipeline (`cholera_outbreak` stays disabled), formal accuracy gates on real clinical data, scaling beyond 6 pilot facilities.
 
 **Skill Handoff by Milestone:**
-- **Week 2:** `afyacity-auth-rbac-and-audit`, `afyacity-backend-patterns`, `afyacity-frontend-mobile`, `afyacity-openapi-sync`
+- **Week 2:** `afyacity-auth-rbac-and-audit`, `afyacity-backend-patterns`, `afyacity-frontend-patterns`, `afyacity-frontend-mobile`, `afyacity-openapi-sync`
 - **Week 3:** `afyacity-pii-and-llm-safety`, `afyacity-stack-dev`, `afyacity-testing-and-qa`
-- **Weeks 4–7:** `afyacity-amr-surveillance-and-alerts`, `afyacity-pii-and-llm-safety`, `afyacity-frontend-mobile`, `afyacity-openapi-sync`
+- **Weeks 4–7:** `afyacity-amr-surveillance-and-alerts`, `afyacity-pii-and-llm-safety`, `afyacity-frontend-patterns`, `afyacity-frontend-mobile`, `afyacity-openapi-sync`
 - **Week 8:** `afyacity-vps-deploy-and-ops`, `afyacity-testing-and-qa`
 - **Every PR:** `afyacity-git-workflow`
 

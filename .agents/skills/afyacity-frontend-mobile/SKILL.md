@@ -17,6 +17,7 @@ Lab technicians and supervisors at Mbeya health facilities frequently use low-en
 ## Dependencies
 
 - **`AGENTS.md`**: Enforces clean formatting, zero unnecessary/multi-line comments, clear naming, and no over-engineering (no Redux, no full offline PWA).
+- **`afyacity-frontend-patterns`**: Defines the SigniAI-aligned folder architecture, responsive clinical shell, reusable UI primitives (`DataTable`, `Modal`, `Toast`, `StatCard`, `FileUploadDropzone`, `StatusBadge`), and WCAG AA+ medical color tokens.
 - **`afyacity-openapi-sync`**: Supplies `frontend/src/api/schema.d.ts` and `frontend/src/api/client.ts`.
 
 ## Quick Start

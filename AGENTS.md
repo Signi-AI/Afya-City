@@ -52,6 +52,7 @@ Activate the matching skill under `.agents/skills/` before working in its area:
 | `afyacity-stack-dev` | Running Docker Compose, `.env` setup, `/api/v1/health`, Celery worker, or PostGIS Alembic migrations |
 | `afyacity-openapi-sync` | Changing backend API schemas/routes or regenerating frontend TypeScript types |
 | `afyacity-pii-and-llm-safety` | Working on parsers, local OCR, EN/SW PII scrubbing, salted hashing, LLM providers, or synthetic fixtures |
+| `afyacity-frontend-patterns` | Designing or refactoring frontend folder layout, clinical shell (sidebar/topbar/footer), shared UI primitives (`DataTable`, `Modal`, `Toast`, `StatCard`, `FileUploadDropzone`, `StatusBadge`), or medical color/theme tokens |
 | `afyacity-frontend-mobile` | Building React/TS pages, mobile `360px` layouts, uploads, TanStack Query, Recharts, or Leaflet |
 | `afyacity-auth-rbac-and-audit` | Implementing auth, 8-role RBAC, TOTP MFA, backup approvers, audit logs, or encrypted chunked uploads |
 | `afyacity-amr-surveillance-and-alerts` | Implementing WHONET dictionaries, validation flags, HITL approval, Wilson CI alerts, CMOH review, or DHIS2 mock |
