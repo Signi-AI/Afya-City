@@ -5,6 +5,7 @@ import AppShell from './components/AppShell'
 import ProtectedRoute from './components/ProtectedRoute'
 import { AuthProvider } from './context/AuthContext'
 import { ROUTE_ALLOWED_ROLES } from './context/authState'
+import AdminPage from './pages/AdminPage'
 import HealthPage from './pages/HealthPage'
 import LoginPage from './pages/LoginPage'
 import ModulePlaceholderPage from './pages/ModulePlaceholderPage'
@@ -80,12 +81,7 @@ export default function App() {
             path="/admin"
             element={
               <ProtectedRoute allowedRoles={ROUTE_ALLOWED_ROLES['/admin']}>
-                <ModulePlaceholderPage
-                  title="Admin & Facilities"
-                  routePath="/admin"
-                  scheduledWeek="Week 2"
-                  summary="Admin account provisioning, 8-role RBAC assignments, Mbeya facility registry, and backup approver management."
-                />
+                <AdminPage />
               </ProtectedRoute>
             }
           />
