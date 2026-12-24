@@ -206,7 +206,23 @@ def test_seed_roles_is_idempotent_and_matches_canonical_matrix(db_session: Sessi
     }
 
 
+def _clear_existing_admin_assignments(db: Session) -> None:
+    admin_role = db.query(Role).filter(Role.key == "admin").one_or_none()
+    if admin_role is None:
+        return
+    fallback_role = db.query(Role).filter(Role.key == "lab_tech").one_or_none()
+    if fallback_role is None:
+        seed_roles(db)
+        fallback_role = db.query(Role).filter(Role.key == "lab_tech").one()
+    db.query(User).filter(User.role_id == admin_role.id).update(
+        {User.role_id: fallback_role.id},
+        synchronize_session=False,
+    )
+    db.flush()
+
+
 def test_create_admin_script_bootstraps_and_enforces_guards(db_session: Session) -> None:
+    _clear_existing_admin_assignments(db_session)
     admin = create_admin_user(
         db_session,
         username="mbeya_admin",
@@ -284,6 +300,7 @@ def test_create_admin_requires_seeded_admin_role() -> None:
     outer_transaction = connection.begin()
     empty_session = Session(bind=connection, join_transaction_mode="create_savepoint")
     try:
+        _clear_existing_admin_assignments(empty_session)
         empty_session.query(Role).filter(Role.key == "admin").delete()
         empty_session.flush()
         with pytest.raises(ValueError, match="Role 'admin' not found"):
@@ -941,6 +958,8 @@ def test_create_admin_cli_main_flags_interactive_prompt_and_errors(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    _clear_existing_admin_assignments(db_session)
+
     @contextmanager
     def fake_session_local() -> Generator[Session, None, None]:
         yield db_session

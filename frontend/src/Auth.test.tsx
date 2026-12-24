@@ -393,6 +393,117 @@ describe('Auth flow and route guards', () => {
     ).toBeInTheDocument()
     expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull()
   })
+
+  it('clears cached facility queries on logout so a second user never sees the prior facility batches', async () => {
+    const FACILITY_B_LAB_TECH: CurrentUserResponse = {
+      ...LAB_TECH_USER,
+      id: '55555555-5555-5555-5555-555555555555',
+      username: 'labtech2',
+      email: 'labtech2@afyacity.test',
+      full_name: 'Facility B Lab Tech',
+      facility_id: '66666666-6666-6666-6666-666666666666',
+    }
+
+    let activeSession: 'a' | 'b' = 'a'
+    vi.spyOn(apiClient, 'POST').mockImplementation(async (path) => {
+      if (path === '/api/v1/auth/login') {
+        return asPostResult({
+          data: {
+            mfa_required: false,
+            access_token: activeSession === 'a' ? 'token-a' : 'token-b',
+            token_type: 'bearer',
+            expires_in: 28800,
+          } satisfies LoginResponse,
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        })
+      }
+      return asPostResult({
+        data: { detail: 'Signed out' },
+        error: undefined,
+        response: new Response(null, { status: 200 }),
+      })
+    })
+
+    vi.spyOn(apiClient, 'GET').mockImplementation(async (path) => {
+      if (path === '/api/v1/auth/me') {
+        return asGetResult({
+          data: activeSession === 'a' ? LAB_TECH_USER : FACILITY_B_LAB_TECH,
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        })
+      }
+      if (path === '/api/v1/uploads/batches') {
+        if (activeSession === 'a') {
+          return asGetResult({
+            data: {
+              items: [
+                {
+                  id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+                  facility_id: LAB_TECH_USER.facility_id!,
+                  uploaded_by_user_id: LAB_TECH_USER.id,
+                  report_type: 'amr_culture',
+                  original_filename: 'facility_a_secret_batch.csv',
+                  content_type: 'text/csv',
+                  file_size_bytes: 512,
+                  file_sha256: '0'.repeat(64),
+                  total_chunks: 1,
+                  received_chunks: 1,
+                  upload_state: 'completed',
+                  status: 'uploaded',
+                  reporting_week_start: '2026-12-21',
+                  created_at: '2026-12-22T10:00:00Z',
+                  updated_at: '2026-12-22T10:00:00Z',
+                },
+              ],
+              total: 1,
+              total_pages: 1,
+              page: 1,
+              limit: 10,
+              counts: { all: 1, uploaded: 1 },
+            },
+            error: undefined,
+            response: new Response(null, { status: 200 }),
+          })
+        }
+        return asGetResult({
+          data: {
+            items: [],
+            total: 0,
+            total_pages: 0,
+            page: 1,
+            limit: 10,
+            counts: { all: 0 },
+          },
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        })
+      }
+      throw new Error(`Unexpected GET ${path}`)
+    })
+
+    const user = userEvent.setup()
+    renderApp(['/login'])
+
+    await user.type(screen.getByLabelText('Email or username'), 'labtech1')
+    await user.type(screen.getByLabelText('Password'), 'SyntheticPass!2026')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByText('facility_a_secret_batch.csv')).toBeInTheDocument()
+
+    activeSession = 'b'
+    await user.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Sign in to AfyaCity AI' }),
+    ).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Email or username'), 'labtech2')
+    await user.type(screen.getByLabelText('Password'), 'SyntheticPass!2026')
+    await user.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByText('No uploads yet')).toBeInTheDocument()
+    expect(screen.queryByText('facility_a_secret_batch.csv')).not.toBeInTheDocument()
+  })
 })
 
 describe('authMiddleware', () => {

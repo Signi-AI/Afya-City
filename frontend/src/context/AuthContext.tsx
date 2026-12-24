@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
@@ -42,6 +43,7 @@ function extractApiErrorMessage(error: unknown, response: Response, fallback: st
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const location = useLocation()
+  const queryClient = useQueryClient()
   const [user, setUser] = useState<CurrentUser | null>(null)
   const [isLoading, setIsLoading] = useState<boolean>(() => Boolean(getStoredAccessToken()))
   const [mfaChallenge, setMfaChallenge] = useState<MfaChallengeState | null>(null)
@@ -97,6 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const handleUnauthorized = () => {
       clearStoredAccessToken()
+      queryClient.clear()
       setUser(null)
       setMfaChallenge(null)
       if (location.pathname !== '/login') {
@@ -108,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       window.removeEventListener('auth:unauthorized', handleUnauthorized)
     }
-  }, [location.pathname, navigate])
+  }, [location.pathname, navigate, queryClient])
 
   const login = useCallback(
     async (identifier: string, password: string): Promise<LoginResult> => {
@@ -148,12 +151,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { status: 'mfa_required', totpEnrolled: data.totp_enrolled }
       }
 
+      queryClient.clear()
       setStoredAccessToken(data.access_token)
       const currentUser = await fetchCurrentUser()
       setMfaChallenge(null)
       return { status: 'authenticated', user: currentUser }
     },
-    [fetchCurrentUser],
+    [fetchCurrentUser, queryClient],
   )
 
   const verifyTotp = useCallback(
@@ -171,12 +175,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error(extractApiErrorMessage(error, response, 'Invalid authenticator code.'))
       }
 
+      queryClient.clear()
       setStoredAccessToken(data.access_token)
-      setMfaChallenge(null)
-      const currentUser = await fetchCurrentUser()
-      return { status: 'authenticated', user: currentUser }
+      try {
+        const currentUser = await fetchCurrentUser()
+        setMfaChallenge(null)
+        return { status: 'authenticated', user: currentUser }
+      } catch (meError) {
+        setMfaChallenge(null)
+        throw meError
+      }
     },
-    [fetchCurrentUser, mfaChallenge],
+    [fetchCurrentUser, mfaChallenge, queryClient],
   )
 
   const cancelMfa = useCallback(() => {
@@ -193,10 +203,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
     clearStoredAccessToken()
+    queryClient.clear()
     setUser(null)
     setMfaChallenge(null)
     navigate('/login', { replace: true })
-  }, [navigate])
+  }, [navigate, queryClient])
 
   return (
     <AuthContext.Provider
