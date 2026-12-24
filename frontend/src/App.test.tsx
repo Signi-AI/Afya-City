@@ -159,18 +159,32 @@ describe('App', () => {
 
   it('renders authorized nav links and protected page for authenticated lab_tech', async () => {
     localStorage.setItem(ACCESS_TOKEN_KEY, 'valid-lab-tech-token')
-    vi.spyOn(apiClient, 'GET').mockResolvedValue(
-      mockGetResult({
-        data: LAB_TECH_USER,
+    vi.spyOn(apiClient, 'GET').mockImplementation(async (path) => {
+      if (path === '/api/v1/auth/me') {
+        return mockGetResult({
+          data: LAB_TECH_USER,
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        })
+      }
+      return mockGetResult({
+        data: {
+          items: [],
+          total: 0,
+          total_pages: 1,
+          page: 1,
+          limit: 10,
+          counts: { all: 0 },
+        },
         error: undefined,
         response: new Response(null, { status: 200 }),
-      }),
-    )
+      })
+    })
 
     renderApp(['/upload'])
 
     expect(await screen.findByRole('heading', { name: 'Upload Report' })).toBeInTheDocument()
-    expect(screen.getByText('Week 2')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'New Weekly Submission' })).toBeInTheDocument()
 
     const nav = screen.getByRole('navigation', { name: 'Primary' })
     expect(within(nav).getByRole('link', { name: 'Health' })).toHaveAttribute('href', '/')
