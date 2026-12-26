@@ -289,7 +289,7 @@ export default function BackupApproversTab({
           </button>
         </div>
 
-        <div className="admin-filter-row backup-facility-selector">
+        <div className="backup-facility-selector">
           <div className="form-field">
             <label htmlFor="backup-facility-select">Facility</label>
             <select
