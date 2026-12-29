@@ -37,6 +37,12 @@ class Settings(BaseSettings):
     upload_chunk_size_bytes: int = Field(default=1_048_576, ge=1)
     raw_file_retention_days: int = 30
 
+    ocr_engine: str = "tesseract"
+    ocr_languages: str = "eng+swa"
+    ocr_pdf_dpi: int = Field(default=200, ge=72, le=600)
+    ocr_max_pdf_pages: int = Field(default=25, ge=1, le=200)
+    ocr_max_image_pixels: int = Field(default=25_000_000, ge=100_000)
+
     llm_provider: str = "mock"
     llm_model: str = "gpt-6"
     openai_api_key: str = ""

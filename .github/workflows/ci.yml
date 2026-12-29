@@ -60,6 +60,12 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements*.txt
 
+      - name: Install Tesseract OCR (English & Swahili)
+        run: >-
+          sudo apt-get update &&
+          sudo apt-get install -y --no-install-recommends
+          tesseract-ocr tesseract-ocr-eng tesseract-ocr-swa
+
       - name: Install backend dependencies
         run: pip install --upgrade pip && pip install -r backend/requirements-dev.txt
 
