@@ -484,6 +484,24 @@ def test_preprocessing_handles_16bit_transparency_cmyk_inverted_and_bad_exif(
     img_16bit.save(buf_16bit, format="PNG")
     assert "Escherichia coli" in parse_image(buf_16bit.getvalue()).text
 
+    gray_bytes = gray_l.tobytes()
+    for mode_16bit, pack_fmt in (("I;16B", ">H"), ("I;16L", "<H")):
+        raw_16bit = b"".join(struct.pack(pack_fmt, pixel * 257) for pixel in gray_bytes)
+        endian_16bit = Image.frombytes(mode_16bit, base.size, raw_16bit)
+        preprocessed_16bit = preprocess_image_for_ocr(endian_16bit)
+        try:
+            assert "Escherichia coli" in get_ocr_engine().extract_text(preprocessed_16bit).text
+        finally:
+            preprocessed_16bit.close()
+
+    la_img = Image.new("La", (200, 100), (200, 255))
+    preprocessed_la = preprocess_image_for_ocr(la_img)
+    try:
+        assert preprocessed_la.mode == "L"
+        assert preprocessed_la.size == (200, 100)
+    finally:
+        preprocessed_la.close()
+
     rgb_trns = Image.new("RGB", base.size, (0, 0, 0))
     ImageDraw.Draw(rgb_trns).text(
         (20, 40), "Organism: Escherichia coli", fill=(15, 15, 15), font=font
@@ -541,6 +559,7 @@ def test_preprocessing_handles_16bit_transparency_cmyk_inverted_and_bad_exif(
 
 def test_ocr_config_validation_crafted_bombs_pdf_edge_cases_and_concurrency(
     monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     png_bytes = (REPORTS_DIR / "en_scanned_slip.png").read_bytes()
     jpg_bytes = (REPORTS_DIR / "sw_phone_photo_slip.jpg").read_bytes()
@@ -637,7 +656,15 @@ def test_ocr_config_validation_crafted_bombs_pdf_edge_cases_and_concurrency(
     assert corrupt_page_exc.value.error_code == "corrupted_file"
     monkeypatch.undo()
 
+    monkeypatch.delenv("OMP_THREAD_LIMIT", raising=False)
+    isolated_tmp = tmp_path / "ocr_tmp"
+    isolated_tmp.mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(isolated_tmp))
+    for env_key in ("TMPDIR", "TEMP", "TMP"):
+        monkeypatch.setenv(env_key, str(isolated_tmp))
+
     temp_dir = tempfile.gettempdir()
+    assert Path(temp_dir) == isolated_tmp
     before_tmp = set(os.listdir(temp_dir))
 
     def _run_concurrent(index: int) -> str:
@@ -652,6 +679,7 @@ def test_ocr_config_validation_crafted_bombs_pdf_edge_cases_and_concurrency(
         outputs = list(executor.map(_run_concurrent, range(6)))
 
     assert all(text.strip() for text in outputs)
+    assert os.environ.get("OMP_THREAD_LIMIT") == "1"
     assert (set(os.listdir(temp_dir)) - before_tmp) == set()
 
 

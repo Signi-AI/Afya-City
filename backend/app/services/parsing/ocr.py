@@ -1,6 +1,8 @@
 import io
 import math
+import os
 import re
+import threading
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -16,10 +18,23 @@ DEFAULT_TESSERACT_CONFIG = "--oem 1 --psm 6 -c tessedit_char_blacklist=|"
 DEFAULT_OCR_TIMEOUT_SECONDS = 30.0
 
 _OCR_LANGUAGE_RE = re.compile(r"^[A-Za-z0-9_]+(?:\+[A-Za-z0-9_]+)*$")
+_OMP_ENV_LOCK = threading.Lock()
 _SOFT_WHITE_RATIO = 0.54
 _DESKEW_MAX_ANGLE_DEGREES = 4.0
 _DESKEW_STEP_DEGREES = 0.5
 _DESKEW_MIN_IMPROVEMENT = 1.02
+
+
+def _ensure_tesseract_omp_thread_limit() -> None:
+    if os.environ.get("OMP_THREAD_LIMIT"):
+        return
+    # Cap OpenMP threads per Tesseract subprocess to prevent CPU thrashing under concurrent OCR.
+    with _OMP_ENV_LOCK:
+        if not os.environ.get("OMP_THREAD_LIMIT"):
+            os.environ["OMP_THREAD_LIMIT"] = "1"
+
+
+_ensure_tesseract_omp_thread_limit()
 
 
 @dataclass(slots=True)
@@ -70,6 +85,7 @@ class TesseractOCREngine:
         return self._name
 
     def extract_text(self, image: Image.Image) -> OCRPageResult:
+        _ensure_tesseract_omp_thread_limit()
         try:
             raw_text = pytesseract.image_to_string(
                 image,
@@ -200,11 +216,15 @@ def _safe_exif_transpose(image: Image.Image) -> Image.Image:
 
 def _normalize_high_bit_depth(image: Image.Image) -> Image.Image:
     if image.mode.startswith("I;16"):
-        scaled = image.point(lambda pixel: pixel * (1.0 / 256.0))
+        int_image = image.convert("I")
         try:
-            return scaled.convert("L")
+            scaled = int_image.point(lambda pixel: pixel * (1.0 / 256.0))
+            try:
+                return scaled.convert("L")
+            finally:
+                scaled.close()
         finally:
-            scaled.close()
+            int_image.close()
 
     if image.mode in ("I", "F"):
         lo, hi = image.getextrema()
@@ -228,18 +248,28 @@ def _flatten_alpha_to_white(image: Image.Image) -> Image.Image:
     if not has_transparency:
         return image
 
-    rgba = image if image.mode == "RGBA" else image.convert("RGBA")
+    source = image
+    unpremultiplied: Image.Image | None = None
+    if image.mode == "La":
+        unpremultiplied = image.convert("LA")
+        source = unpremultiplied
+
     try:
-        alpha = rgba.getchannel("A")
+        rgba = source if source.mode == "RGBA" else source.convert("RGBA")
         try:
-            background = Image.new("RGB", rgba.size, (255, 255, 255))
-            background.paste(rgba, mask=alpha)
-            return background
+            alpha = rgba.getchannel("A")
+            try:
+                background = Image.new("RGB", rgba.size, (255, 255, 255))
+                background.paste(rgba, mask=alpha)
+                return background
+            finally:
+                alpha.close()
         finally:
-            alpha.close()
+            if rgba is not source:
+                rgba.close()
     finally:
-        if rgba is not image:
-            rgba.close()
+        if unpremultiplied is not None:
+            unpremultiplied.close()
 
 
 def _normalize_polarity(gray: Image.Image) -> Image.Image:
