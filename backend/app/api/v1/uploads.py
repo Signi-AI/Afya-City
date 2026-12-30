@@ -11,6 +11,7 @@ from app.models.auth import User
 from app.schemas.pagination import PaginatedResponse, PaginationParams
 from app.schemas.uploads import (
     BatchStatus,
+    UploadBatchDetailResponse,
     UploadBatchResponse,
     UploadChunkResponse,
     UploadCompleteRequest,
@@ -21,8 +22,10 @@ from app.schemas.uploads import (
 from app.services.uploads import (
     abort_upload,
     complete_upload,
+    get_upload_batch_detail,
     init_upload,
     list_upload_batches,
+    reprocess_upload_batch,
     upload_chunk,
 )
 
@@ -116,4 +119,32 @@ def list_upload_batches_endpoint(
         upload_state=upload_state,
         batch_status=batch_status,
         report_type=report_type,
+    )
+
+
+@router.get("/batches/{batch_id}", response_model=UploadBatchDetailResponse)
+def get_upload_batch_detail_endpoint(
+    batch_id: uuid.UUID,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_batch_reader)],
+) -> UploadBatchDetailResponse:
+    return get_upload_batch_detail(db, batch_id, current_user=current_user)
+
+
+@router.post(
+    "/batches/{batch_id}/reprocess",
+    response_model=UploadBatchResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def reprocess_upload_batch_endpoint(
+    batch_id: uuid.UUID,
+    request: Request,
+    db: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(require_upload_writer)],
+) -> UploadBatchResponse:
+    return reprocess_upload_batch(
+        db,
+        batch_id,
+        current_user=current_user,
+        ip_address=extract_client_ip(request),
     )

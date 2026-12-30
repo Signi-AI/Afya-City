@@ -39,6 +39,7 @@ from app.models.ingestion import UploadBatch, UploadChunk
 from app.schemas.uploads import UploadCompleteRequest, UploadInitRequest
 from app.services import uploads as uploads_service
 from app.services.audit import (
+    AUDIT_ACTION_BATCH_SCRUBBED,
     AUDIT_ACTION_UPLOAD_ABORTED,
     AUDIT_ACTION_UPLOAD_COMPLETED,
     AUDIT_ACTION_UPLOAD_INIT,
@@ -49,6 +50,7 @@ from scripts.seed_roles import seed_roles
 
 TEST_SECRET_KEY = "synthetic-uploads-test-jwt-secret-key-32-bytes"
 TEST_FERNET_KEY = Fernet.generate_key().decode("utf-8")
+TEST_PII_SALT = "synthetic-uploads-test-pii-hash-salt-2026"
 CeleryCallList = list[tuple[tuple[Any, ...], dict[str, Any]]]
 
 
@@ -58,6 +60,7 @@ def configure_uploads_test_settings(
 ) -> Generator[None, None, None]:
     monkeypatch.setenv("SECRET_KEY", TEST_SECRET_KEY)
     monkeypatch.setenv("FILE_ENCRYPTION_KEY", TEST_FERNET_KEY)
+    monkeypatch.setenv("PII_HASH_SALT", TEST_PII_SALT)
     monkeypatch.setenv("UPLOAD_STORAGE_DIR", str(tmp_path / "storage"))
     monkeypatch.setenv("MAX_UPLOAD_BYTES", "1024")
     monkeypatch.setenv("UPLOAD_CHUNK_SIZE_BYTES", "64")
@@ -299,7 +302,7 @@ def test_chunked_upload_happy_path_encryption_cleanup_audit_and_celery_stub(
 
     monkeypatch.setattr("app.worker.tasks.SessionLocal", lambda: db_session)
     monkeypatch.setattr(db_session, "close", lambda: None)
-    assert process_batch(batch_id) == {"batch_id": batch_id, "status": "uploaded"}
+    assert process_batch(batch_id) == {"batch_id": batch_id, "status": "scrubbed"}
     missing_id = str(uuid.uuid4())
     assert process_batch(missing_id) == {"batch_id": missing_id, "status": "not_found"}
 
@@ -309,12 +312,20 @@ def test_chunked_upload_happy_path_encryption_cleanup_audit_and_celery_stub(
     assert {entry.action for entry in audit_entries} == {
         AUDIT_ACTION_UPLOAD_INIT,
         AUDIT_ACTION_UPLOAD_COMPLETED,
+        AUDIT_ACTION_BATCH_SCRUBBED,
     }
-    assert all(entry.actor_user_id == tech.id for entry in audit_entries)
+    user_entries = [entry for entry in audit_entries if entry.action != AUDIT_ACTION_BATCH_SCRUBBED]
+    worker_entries = [
+        entry for entry in audit_entries if entry.action == AUDIT_ACTION_BATCH_SCRUBBED
+    ]
+    assert all(entry.actor_user_id == tech.id for entry in user_entries)
+    assert len(worker_entries) == 1 and worker_entries[0].actor_user_id is None
     assert all(entry.facility_id == facility.id for entry in audit_entries)
     serialized_metadata = json.dumps([entry.metadata_json for entry in audit_entries])
     assert "Escherichia coli" not in serialized_metadata
+    assert "SYN-001" not in serialized_metadata
     assert TEST_FERNET_KEY not in serialized_metadata
+    assert TEST_PII_SALT not in serialized_metadata
 
     allowed_samples = [
         ("report.csv", "text/csv"),
