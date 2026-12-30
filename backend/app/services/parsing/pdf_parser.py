@@ -10,21 +10,15 @@ from app.services.parsing.base import (
     DocumentParseError,
     ParsedDocument,
     ParserName,
+    normalize_text_block,
 )
+from app.services.parsing.ocr import OCREngine, extract_pdf_pages_with_ocr, get_ocr_engine
 
 PageOCRExtractor = Callable[[bytes, list[int]], dict[int, str]]
 
 
 def _normalize_pdf_page_text(raw_text: str) -> str:
-    normalized = (
-        raw_text.replace("\ufeff", "")
-        .replace("\x00", "")
-        .replace("\r\n", "\n")
-        .replace("\r", "\n")
-    )
-    lines = [" ".join(line.split()) for line in normalized.splitlines()]
-    non_empty = [line for line in lines if line]
-    return "\n".join(non_empty)
+    return normalize_text_block(raw_text)
 
 
 def _count_non_whitespace_chars(text: str) -> int:
@@ -36,6 +30,10 @@ def parse_pdf(
     *,
     max_pages: int | None = None,
     min_page_text_chars: int = MIN_PDF_PAGE_TEXT_CHARS,
+    enable_ocr: bool = True,
+    ocr_engine: OCREngine | None = None,
+    ocr_dpi: int | None = None,
+    max_ocr_pixels: int | None = None,
     page_ocr_extractor: PageOCRExtractor | None = None,
     ocr_engine_name: str | None = None,
 ) -> ParsedDocument:
@@ -81,6 +79,8 @@ def parse_pdf(
         raise DocumentParseError("empty_file", "PDF document contains no pages.")
 
     effective_max_pages = max_pages if max_pages is not None else get_settings().ocr_max_pdf_pages
+    if effective_max_pages <= 0:
+        raise ValueError("OCR max_pages must be positive.")
     if page_count > effective_max_pages:
         raise DocumentParseError(
             "file_limit_exceeded",
@@ -113,14 +113,33 @@ def parse_pdf(
 
     ocr_used = False
     applied_ocr_engine: str | None = None
-    if pages_needing_ocr and page_ocr_extractor is not None:
-        ocr_pages = page_ocr_extractor(raw_bytes, pages_needing_ocr)
-        for page_index in pages_needing_ocr:
-            ocr_text = _normalize_pdf_page_text(ocr_pages.get(page_index, ""))
-            if ocr_text:
-                page_texts[page_index] = ocr_text
-        ocr_used = True
-        applied_ocr_engine = ocr_engine_name
+    if pages_needing_ocr:
+        if page_ocr_extractor is not None:
+            ocr_pages = page_ocr_extractor(raw_bytes, pages_needing_ocr)
+            applied_ocr_engine = ocr_engine_name or (
+                ocr_engine.name if ocr_engine is not None else None
+            )
+            ocr_used = True
+        elif enable_ocr:
+            active_engine = ocr_engine or get_ocr_engine()
+            ocr_pages = extract_pdf_pages_with_ocr(
+                raw_bytes,
+                pages_needing_ocr,
+                ocr_engine=active_engine,
+                dpi=ocr_dpi,
+                max_pages=effective_max_pages,
+                max_pixels=max_ocr_pixels,
+            )
+            applied_ocr_engine = ocr_engine_name or active_engine.name
+            ocr_used = True
+        else:
+            ocr_pages = {}
+
+        if ocr_used:
+            for page_index in pages_needing_ocr:
+                ocr_text = _normalize_pdf_page_text(ocr_pages.get(page_index, ""))
+                if ocr_text:
+                    page_texts[page_index] = ocr_text
 
     non_empty_pages = [text for text in page_texts if text]
     combined_text = "\n\n".join(non_empty_pages)

@@ -181,6 +181,17 @@ def clean_cell_text(raw_value: str) -> str:
     return collapsed
 
 
+def normalize_text_block(raw_text: str) -> str:
+    normalized = (
+        raw_text.replace("\ufeff", "")
+        .replace("\x00", "")
+        .replace("\r\n", "\n")
+        .replace("\r", "\n")
+    )
+    lines = [" ".join(line.split()) for line in normalized.splitlines()]
+    return "\n".join(line for line in lines if line)
+
+
 def validate_zip_archive(raw_bytes: bytes, format_label: str) -> None:
     try:
         with zipfile.ZipFile(io.BytesIO(raw_bytes)) as archive:
