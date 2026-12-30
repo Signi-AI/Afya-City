@@ -37,6 +37,11 @@ PII_CATEGORY_TO_TOKEN: dict[str, str] = {
 }
 
 EXTRA_PII_HEADER_ALIASES: dict[str, str] = {
+    "specimen number": "lab_number",
+    "sample number": "lab_number",
+    "patient number": "lab_number",
+    "patients name": "patient_name",
+    "insurance number": "id_number",
     "mrn": "lab_number",
     "medical record no": "lab_number",
     "medical record number": "lab_number",
@@ -340,7 +345,7 @@ _BOUNDARY_LABEL_ALT = _alternation(ALL_BOUNDARY_LABELS)
 _LABEL_SEP = r"(?:[ \t]*\.?[ \t]*[:=][ \t]*|[ \t]+-[ \t]+|[ \t]*\.[ \t]+)"
 _NEXT_STOP_BODY = (
     rf"[ \t]*[|;\r\n]|"
-    rf"(?:[ \t]+[\(\[/]?|[ \t]*[\(\[/])[ \t]*\[(?:LAB_HASH:|REDACTED_)|"
+    rf"[ \t]*(?:[,:/\(\[\-][ \t]*)?\[(?:LAB_HASH:|REDACTED_)|"
     rf"(?:[ \t]+[\(\[/]?|[ \t]*[,/\(])[ \t]*(?:{_BOUNDARY_LABEL_ALT})"
     rf"(?:[ \t]*\.?[ \t]*[:=#]|[ \t]+-[ \t]+)|"
     rf"$"
@@ -350,8 +355,6 @@ _TRAILING_NOISE_NEXT_STOP = rf"(?=[ \t]*[\]\}}\)]*(?:{_NEXT_STOP_BODY}))"
 _LAB_TRAILING_STOP = (
     rf"(?=[ \t]*[\]\}}\)]*(?:[ \t]+(?:and|or|na|for|from|with|kwa)\b|{_NEXT_STOP_BODY}))"
 )
-
-_LABEL_PREFIX_ANCHOR = r"(?:(?<=^)|(?<=[|;,\t\n])|(?<=\]))[ \t]*(?:[\]\}\)\[\(\{•*][ \t]*)*"
 
 _LAB_LABEL_ALT = _alternation(LAB_NUMBER_LABELS)
 LAB_NUMBER_LABEL_RE = re.compile(
@@ -375,7 +378,7 @@ SPACE_LAB_NUMBER_LABEL_RE = re.compile(
 EMAIL_LABEL_RE = re.compile(
     rf"(?P<prefix>\b(?:{_alternation(EMAIL_LABELS)}){_LABEL_SEP})"
     rf"(?P<value>[^\r\n|;]+?)"
-    rf"{_NEXT_LABEL_STOP}",
+    rf"{_TRAILING_NOISE_NEXT_STOP}",
     re.IGNORECASE,
 )
 
@@ -396,9 +399,9 @@ ID_NUMBER_LABEL_RE = re.compile(
 )
 
 ADDRESS_LABEL_RE = re.compile(
-    rf"(?P<prefix>{_LABEL_PREFIX_ANCHOR}(?:{_alternation(ADDRESS_LABELS)}){_LABEL_SEP})"
+    rf"(?P<prefix>\b(?P<label>{_alternation(ADDRESS_LABELS)}){_LABEL_SEP})"
     rf"(?P<value>[^\r\n|;]+?)"
-    rf"{_NEXT_LABEL_STOP}",
+    rf"{_TRAILING_NOISE_NEXT_STOP}",
     re.IGNORECASE,
 )
 
@@ -412,12 +415,83 @@ STRICT_PERSON_LABEL_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Anchored to segment start so "Facility Name:", "Jina la Kituo:", and "Hali ya Mgonjwa:" stay safe.
+# Compound non-PII labels (e.g. "Facility Name:", "Hali ya Mgonjwa:") are guarded in scrubber.
 ANCHORED_PERSON_LABEL_RE = re.compile(
-    rf"(?P<prefix>{_LABEL_PREFIX_ANCHOR}(?:{_alternation(ANCHORED_PERSON_LABELS)}){_LABEL_SEP})"
+    rf"(?P<prefix>\b(?P<label>{_alternation(ANCHORED_PERSON_LABELS)}){_LABEL_SEP})"
     rf"(?P<value>[^\r\n|;]+?)"
     rf"{_TRAILING_NOISE_NEXT_STOP}",
     re.IGNORECASE,
+)
+
+NON_PERSON_NAME_PREFIXES: frozenset[str] = frozenset(
+    {
+        "facility",
+        "hospital",
+        "hospitali",
+        "clinic",
+        "kliniki",
+        "health",
+        "centre",
+        "center",
+        "kituo",
+        "organism",
+        "pathogen",
+        "bacteria",
+        "bakteria",
+        "antibiotic",
+        "antimicrobial",
+        "drug",
+        "agent",
+        "specimen",
+        "sample",
+        "test",
+        "report",
+        "file",
+        "sheet",
+        "site",
+        "ward",
+        "lab",
+        "laboratory",
+        "department",
+        "unit",
+        "section",
+        "brand",
+        "generic",
+        "device",
+        "method",
+        "panel",
+        "district",
+        "region",
+        "city",
+    }
+)
+
+SWAHILI_POSSESSIVE_PREFIXES: frozenset[str] = frozenset(
+    {"ya", "la", "wa", "cha", "za", "kwa"}
+)
+
+NON_PATIENT_ADDRESS_PREFIXES: frozenset[str] = frozenset(
+    {
+        "email",
+        "e-mail",
+        "facility",
+        "hospital",
+        "hospitali",
+        "clinic",
+        "kliniki",
+        "kituo",
+        "lab",
+        "laboratory",
+        "office",
+        "work",
+        "ip",
+        "mac",
+        "web",
+        "url",
+        "server",
+        "return",
+        "sender",
+    }
 )
 
 NORMALIZED_BOUNDARY_LABELS: frozenset[str] = frozenset(
@@ -441,14 +515,17 @@ UNLABELLED_EMAIL_RE = re.compile(
     r"(?![A-Za-z0-9._%+\-])"
 )
 
-# Horizontal whitespace only; allows up to two OCR 'O'->'0' substitutions validated downstream.
+# Horizontal whitespace only; allows bounded OCR spacing and up to two 'O'->'0' substitutions.
 UNLABELLED_TZ_PHONE_RE = re.compile(
     r"(?<![\dA-Za-z])"
     r"(?:"
-    r"(?:\+|[0O]{2})?255(?:[ \t.\-]*(?:\([0O]\))?[ \t.\-]*)?[67](?:[ \t.\-]?[\dO]){8}"
-    r"|(?:\+|[0O]{2})255[ \t.\-]*2[2-8](?:[ \t.\-]?[\dO]){7}"
-    r"|(?:\([0O][67][\dO]{1,2}\)|[0O][67][\dO]{1,2})(?:[ \t.\-]?[\dO]){6,7}"
-    r"|[0O][67](?:[ \t.\-]?[\dO]){8}"
+    r"(?:\(\+255\)|(?:\+|[0O]{2})?255)"
+    r"(?:[ \t.\-]{0,3}(?:\([0O]\)|[0O])?[ \t.\-]{0,3})"
+    r"(?:\([67][\dO]{2}\)|[67](?:[ \t.\-]{0,3}[\dO]){2})"
+    r"(?:[ \t.\-]{0,3}[\dO]){6}"
+    r"|(?:\(\+255\)|(?:\+|[0O]{2})255)[ \t.\-]{0,3}2[2-8](?:[ \t.\-]{0,3}[\dO]){7}"
+    r"|\([0O][67][\dO]{1,2}\)(?:[ \t.\-]{0,3}[\dO]){6,7}"
+    r"|[0O][67](?:[ \t.\-]{0,3}[\dO]){8}"
     r")"
     r"(?![\dA-Za-z])"
 )
@@ -471,13 +548,21 @@ UNLABELLED_PO_BOX_RE = re.compile(
     re.IGNORECASE,
 )
 
+_TITLED_NAME_PART = r"(?:[A-Z]\.|[A-Z][A-Za-z'’\-]{1,})"
+NAME_PARTICLE_WORDS: frozenset[str] = frozenset({"bin", "binti", "bt"})
+
 TITLED_PERSON_RE = re.compile(
-    r"\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Bi|Bw|Bwana|Bibi|Ndugu)\.?"
-    r"[ \t]+[A-Z][A-Za-z'’\-]{1,}(?:[ \t]+[A-Z][A-Za-z'’\-]{1,}){0,3}\b"
+    rf"\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Bi|Bw|Bwana|Bibi|Ndugu)\.?"
+    rf"[ \t]+{_TITLED_NAME_PART}"
+    rf"(?:[ \t]+(?:(?:bin|binti|bt\.?)[ \t]+)?{_TITLED_NAME_PART}){{0,3}}(?![A-Za-z])"
 )
 
 _TITLE_WORD = r"[A-Z](?:[a-z]+|['’][A-Z][a-z]+)(?:-[A-Z]?[a-z]+)*"
-TITLE_CASE_RUN_RE = re.compile(rf"\b{_TITLE_WORD}(?:[ \t]+{_TITLE_WORD}){{1,5}}\b")
+_TITLE_OR_INITIAL = rf"(?:{_TITLE_WORD}|[A-Z]\.)"
+TITLE_CASE_RUN_RE = re.compile(
+    rf"\b{_TITLE_OR_INITIAL}"
+    rf"(?:[ \t]+(?:(?:bin|binti|bt\.?)[ \t]+)?{_TITLE_OR_INITIAL}){{1,5}}(?![A-Za-z])"
+)
 
 _UPPER_WORD = r"[A-Z]{3,}(?:-[A-Z]{2,})?"
 ALL_CAPS_RUN_RE = re.compile(rf"\b{_UPPER_WORD}(?:[ \t]+{_UPPER_WORD}){{1,3}}\b")
@@ -495,6 +580,25 @@ FACILITY_NOUN_TERMS: frozenset[str] = frozenset(
         "kituo",
         "referral",
         "rufaa",
+    }
+)
+
+FACILITY_MODIFIER_TERMS: frozenset[str] = frozenset(
+    {
+        "health",
+        "district",
+        "regional",
+        "zonal",
+        "municipal",
+        "city",
+        "council",
+        "referral",
+        "mission",
+        "memorial",
+        "general",
+        "teaching",
+        "specialized",
+        "national",
     }
 )
 

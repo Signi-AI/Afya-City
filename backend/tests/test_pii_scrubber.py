@@ -33,9 +33,11 @@ from app.services.pii import (
     SCRUB_REPORT_SCHEMA_VERSION,
     format_lab_hash_token,
     hash_lab_identifier,
+    patterns,
     scrub_document,
     scrub_text,
 )
+from app.services.pii.scrubber import _resolve_pii_canonical_field
 from tests.test_parsers import _build_synthetic_biff8_xls
 
 TEST_SALT = "synthetic-pii-test-salt-2026"
@@ -838,4 +840,164 @@ def test_structured_headers_sheet_names_xls_docx_duplicates_and_cross_refs() -> 
         assert secret not in cross_res.scrubbed_text
     assert cross_res.scrubbed_text.count(format_lab_hash_token("CUSTOM-9988", TEST_SALT)) == 2
     assert cross_res.scrubbed_text.count(format_lab_hash_token("CUSTOM-777", TEST_SALT)) == 2
+
+
+def test_prescrub_text_only_guard_blocks_binary_and_media_inside_pii_fields() -> None:
+    with pytest.raises(TextOnlyPayloadError):
+        scrub_text("Facility: Uyole\nPatient Name: foo\x00bar", salt=TEST_SALT)
+
+    with pytest.raises(TextOnlyPayloadError):
+        scrub_text(
+            "Facility: Uyole\nPatient Name: data:image/png;base64,iVBORw0KGgoAAAANS",
+            salt=TEST_SALT,
+        )
+
+    with pytest.raises(TextOnlyPayloadError):
+        scrub_document(
+            ParsedDocument(
+                parser_used="csv",
+                text="",
+                rows=[
+                    ParsedRow(
+                        fields={
+                            "Patient Name": "foo\x00bar",
+                            "Organism": "Escherichia coli",
+                        }
+                    )
+                ],
+            ),
+            salt=TEST_SALT,
+        )
+
+    with pytest.raises(TextOnlyPayloadError):
+        scrub_document(
+            ParsedDocument(
+                parser_used="csv",
+                text="",
+                rows=[
+                    ParsedRow(
+                        fields={
+                            "Patient Name": "data:image/png;base64,iVBORw0KGgoAAAANS",
+                            "Organism": "Escherichia coli",
+                        }
+                    )
+                ],
+            ),
+            salt=TEST_SALT,
+        )
+
+
+def test_space_separated_labels_tz_phone_variants_initials_patronymics_and_header_parity() -> None:
+    label_groups = (
+        ("lab_number", patterns.LAB_NUMBER_LABELS),
+        ("patient_name", patterns.STRICT_PERSON_LABELS + patterns.ANCHORED_PERSON_LABELS),
+        ("phone", patterns.PHONE_LABELS),
+        ("email", patterns.EMAIL_LABELS),
+        ("id_number", patterns.ID_NUMBER_LABELS),
+        ("address", patterns.ADDRESS_LABELS),
+    )
+    for expected_canonical, labels in label_groups:
+        for label in labels:
+            assert _resolve_pii_canonical_field(label) == expected_canonical
+
+    raw_text = "\n".join(
+        [
+            "Facility: Uyole Health Centre  Patient: Chausiku  Specimen: Urine",
+            "Kituo: Kituo cha Afya Uyole  Jina: Neema  Sampuli: Mkojo",
+            "Tarehe: 2026-12-10  Mgonjwa: Amina  Sampuli: Damu",
+            "Date: 2026-12-10  Name: Baraka  Specimen: Urine",
+            "Specimen: Urine  Address: Plot 14, Forest Area, Mbeya",
+            "Umri: 34  Makazi: Mtaa wa Sokomatola, Nyumba 12  Sampuli: Mkojo",
+            "Kituo: Uyole  Anuani: Mtaa wa Ilomba, Mbeya",
+            "Patient Name: Chausiku,SYN-UYO-2026-101",
+            "Patient Name: Chausiku:SYN-UYO-2026-101",
+            "Address: Plot 14,SYN-UYO-2026-101",
+            "Phones: +2550712345678 | +255 0712 345 678 | 255 0712 345 678",
+            "More phones: (+255) 712 345 678 | +255 (712) 345 678 | 0712  345  678",
+            "Spaced dash phone: +255 712 - 345 - 678",
+            "Juma H. Mwakasege | J. Mwakasege | J. H. Mwakasege | Dr. J. Hassan",
+            "Juma bin Hassan | Asha binti Bakari | Escherichia coli",
+            "Organism: E. coli | K. pneumoniae | S. aureus | P. aeruginosa | S. Typhi",
+            "(Address: Plot 14, Mbeya) | (Email: patient@example.tz) | Specimen: Urine",
+            "Facility: Saint Francis District Hospital | Facility Name: St. Jude",
+            "Facility Address: Mbeya Municipal | Hali ya Mgonjwa: outpatient",
+            "Mazingira ya Mgonjwa: inpatient | Patient Setting: inpatient",
+        ]
+    )
+
+    result = scrub_text(raw_text, salt=TEST_SALT)
+    scrubbed = result.scrubbed_text
+
+    for leaked in (
+        "Chausiku",
+        "Neema",
+        "Amina",
+        "Baraka",
+        "Plot 14",
+        "Forest Area",
+        "Mtaa wa Sokomatola",
+        "Nyumba 12",
+        "Mtaa wa Ilomba",
+        "SYN-UYO-2026-101",
+        "712345678",
+        "712 345 678",
+        "345  678",
+        "712 - 345 - 678",
+        "+255",
+        "Juma",
+        "Mwakasege",
+        "Hassan",
+        "Asha",
+        "Bakari",
+        "patient@example.tz",
+    ):
+        assert leaked not in scrubbed
+
+    expected_lab_hash = format_lab_hash_token("SYN-UYO-2026-101", TEST_SALT)
+    assert f"Patient Name: {REDACTED_PERSON_TOKEN},{expected_lab_hash}" in scrubbed
+    assert f"Patient Name: {REDACTED_PERSON_TOKEN}:{expected_lab_hash}" in scrubbed
+    assert f"Address: {REDACTED_ADDRESS_TOKEN},{expected_lab_hash}" in scrubbed
+    assert f"(Address: {REDACTED_ADDRESS_TOKEN})" in scrubbed
+    assert f"(Email: {REDACTED_EMAIL_TOKEN})" in scrubbed
+
+    for preserved in (
+        "Organism: E. coli | K. pneumoniae | S. aureus | P. aeruginosa | S. Typhi",
+        "Facility: Saint Francis District Hospital",
+        "Facility Name: St. Jude",
+        "Facility Address: Mbeya Municipal",
+        "Hali ya Mgonjwa: outpatient",
+        "Mazingira ya Mgonjwa: inpatient",
+        "Patient Setting: inpatient",
+    ):
+        assert preserved in scrubbed
+
+    second = scrub_text(scrubbed, salt=TEST_SALT)
+    assert second.scrubbed_text == scrubbed
+    assert second.total_redactions == 0
+
+    csv_with_aliases = (
+        "Facility,Patients Name,Specimen Number,Insurance Number,Organism,Result\n"
+        "Uyole Health Centre,Chausiku,1042,INS-889900,Escherichia coli,R\n"
+    ).encode("utf-8")
+    alias_res = scrub_document(parse_csv(csv_with_aliases), salt=TEST_SALT)
+    for leaked in ("Chausiku", "1042", "INS-889900"):
+        assert leaked not in alias_res.scrubbed_text
+    assert format_lab_hash_token("1042", TEST_SALT) in alias_res.scrubbed_text
+    assert alias_res.redaction_counts["person"] == 1
+    assert alias_res.redaction_counts["lab_number"] == 1
+    assert alias_res.redaction_counts["id_number"] == 1
+
+    uncounted_doc = ParsedDocument(
+        parser_used="csv",
+        text="",
+        rows=[
+            ParsedRow(
+                fields={
+                    "Facility": "Uyole Health Centre",
+                    "Organism": "Escherichia coli",
+                }
+            )
+        ],
+    )
+    assert scrub_document(uncounted_doc, salt=TEST_SALT).scrub_report["row_count"] == 1
 

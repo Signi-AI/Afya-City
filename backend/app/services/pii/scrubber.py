@@ -27,9 +27,13 @@ from app.services.pii.patterns import (
     EMAIL_LABEL_RE,
     EXTRA_PII_HEADER_ALIASES,
     FACILITY_HINT_TERMS,
+    FACILITY_MODIFIER_TERMS,
     FACILITY_NOUN_TERMS,
     ID_NUMBER_LABEL_RE,
     LAB_NUMBER_LABEL_RE,
+    NAME_PARTICLE_WORDS,
+    NON_PATIENT_ADDRESS_PREFIXES,
+    NON_PERSON_NAME_PREFIXES,
     NORMALIZED_BOUNDARY_LABELS,
     NULL_VALUE_SENTINELS,
     PHONE_LABEL_RE,
@@ -44,6 +48,7 @@ from app.services.pii.patterns import (
     REDACTED_PHONE_TOKEN,
     SPACE_LAB_NUMBER_LABEL_RE,
     STRICT_PERSON_LABEL_RE,
+    SWAHILI_POSSESSIVE_PREFIXES,
     TITLE_CASE_RUN_RE,
     TITLED_PERSON_RE,
     UNLABELLED_EMAIL_RE,
@@ -59,6 +64,7 @@ _OCR_TRAILING_NOISE_CHARS = " \t}]):;,"
 _DIGIT_ONLY_RE = re.compile(r"\d")
 _ISO_DATE_RE = re.compile(r"^\d{4}[-/]\d{2}[-/]\d{2}$")
 _LABEL_PUNCT_BEFORE_TOKEN_RE = re.compile(r"^[.\-][ \t]*\[(?:REDACTED_|LAB_HASH:)")
+_PRECEDING_SINGLE_SPACE_WORD_RE = re.compile(r"(?:^|[^A-Za-z\-])([A-Za-z][A-Za-z\-]*)[ \t]$")
 
 
 @dataclass(slots=True)
@@ -301,14 +307,41 @@ def _resweep_known_pii(text: str, ctx: _ScrubContext) -> str:
     return _scrub_known_person_names(updated, ctx)
 
 
+def _preceding_single_space_word(text: str, start_pos: int) -> str | None:
+    if start_pos <= 1:
+        return None
+    match = _PRECEDING_SINGLE_SPACE_WORD_RE.search(text[:start_pos])
+    if match is None:
+        return None
+    return match.group(1).lower()
+
+
+def _is_compound_non_pii_label(match: re.Match[str], category: str) -> bool:
+    prev_word = _preceding_single_space_word(match.string, match.start())
+    if prev_word is None:
+        return False
+    label = match.group("label").strip().lower()
+    if category == "person":
+        if label == "name":
+            return prev_word in NON_PERSON_NAME_PREFIXES
+        if label == "mgonjwa":
+            return prev_word in SWAHILI_POSSESSIVE_PREFIXES
+    if category == "address":
+        return prev_word in NON_PATIENT_ADDRESS_PREFIXES
+    return False
+
+
 def _scrub_labelled_pii_in_text(text: str, ctx: _ScrubContext) -> str:
     def _replace_category(
         category: str,
         *,
         skip_clinical_values: bool = False,
         require_digit_or_plus: bool = False,
+        guard_compound_label: bool = False,
     ) -> Any:
         def _inner(match: re.Match[str]) -> str:
+            if guard_compound_label and _is_compound_non_pii_label(match, category):
+                return match.group(0)
             raw_value = match.group("value")
             cleaned = raw_value.strip(_OCR_TRAILING_NOISE_CHARS).strip()
             if not cleaned or _is_null_sentinel(cleaned) or PROTECTED_TOKEN_RE.search(cleaned):
@@ -329,7 +362,11 @@ def _scrub_labelled_pii_in_text(text: str, ctx: _ScrubContext) -> str:
         _replace_category("phone", require_digit_or_plus=True),
     )
     text = _replace_outside_protected(text, ID_NUMBER_LABEL_RE, _replace_category("id_number"))
-    text = _replace_outside_protected(text, ADDRESS_LABEL_RE, _replace_category("address"))
+    text = _replace_outside_protected(
+        text,
+        ADDRESS_LABEL_RE,
+        _replace_category("address", guard_compound_label=True),
+    )
     text = _replace_outside_protected(
         text,
         STRICT_PERSON_LABEL_RE,
@@ -338,7 +375,7 @@ def _scrub_labelled_pii_in_text(text: str, ctx: _ScrubContext) -> str:
     text = _replace_outside_protected(
         text,
         ANCHORED_PERSON_LABEL_RE,
-        _replace_category("person", skip_clinical_values=True),
+        _replace_category("person", skip_clinical_values=True, guard_compound_label=True),
     )
     return text
 
@@ -415,6 +452,28 @@ def _is_label_position(segment: str, end_pos: int, matched_text: str) -> bool:
     return " ".join(matched_text.lower().split()) in NORMALIZED_BOUNDARY_LABELS
 
 
+def _is_facility_boundary_at(words: list[str], index: int) -> bool:
+    norm = _normalize_word(words[index])
+    if norm in FACILITY_NOUN_TERMS:
+        return True
+    if norm not in FACILITY_MODIFIER_TERMS:
+        return False
+    for lookahead in words[index + 1 :]:
+        next_norm = _normalize_word(lookahead)
+        if next_norm in FACILITY_NOUN_TERMS:
+            return True
+        if next_norm not in FACILITY_MODIFIER_TERMS and not _is_allowlisted_word(lookahead):
+            return False
+    return False
+
+
+def _has_full_name_word(words: list[str]) -> bool:
+    return any(
+        len(_normalize_word(word)) >= 2 and _normalize_word(word) not in NAME_PARTICLE_WORDS
+        for word in words
+    )
+
+
 def _scrub_title_case_runs_in_segment(segment: str, ctx: _ScrubContext) -> str:
     protected = _protected_spans(segment)
 
@@ -429,7 +488,11 @@ def _scrub_title_case_runs_in_segment(segment: str, ctx: _ScrubContext) -> str:
         current_name_words: list[str] = []
 
         def _flush_name_words(*, before_facility_noun: bool = False) -> None:
-            if not before_facility_noun and 2 <= len(current_name_words) <= 4:
+            if (
+                not before_facility_noun
+                and 2 <= len(current_name_words) <= 5
+                and _has_full_name_word(current_name_words)
+            ):
                 ctx.redaction_counts["person"] += 1
                 rebuilt.append(REDACTED_PERSON_TOKEN)
             else:
@@ -438,12 +501,7 @@ def _scrub_title_case_runs_in_segment(segment: str, ctx: _ScrubContext) -> str:
 
         for index, word in enumerate(words):
             if _is_allowlisted_word(word):
-                norm = _normalize_word(word)
-                next_norm = _normalize_word(words[index + 1]) if index + 1 < len(words) else ""
-                is_facility_boundary = norm in FACILITY_NOUN_TERMS or (
-                    norm == "health" and next_norm in FACILITY_NOUN_TERMS
-                )
-                _flush_name_words(before_facility_noun=is_facility_boundary)
+                _flush_name_words(before_facility_noun=_is_facility_boundary_at(words, index))
                 rebuilt.append(word)
             else:
                 current_name_words.append(word)
@@ -688,6 +746,25 @@ def _build_scrub_report(
     }
 
 
+def _validate_raw_document_text_only(document: ParsedDocument) -> None:
+    if not document.rows:
+        assert_text_only_payload(document.text)
+        return
+    if document.text and document.text.strip():
+        assert_text_only_payload(document.text)
+    for paragraph in document.paragraphs:
+        if paragraph and paragraph.strip():
+            assert_text_only_payload(paragraph)
+    for row in document.rows:
+        if row.source and row.source.strip():
+            assert_text_only_payload(row.source)
+        for header, value in row.fields.items():
+            if header and header.strip():
+                assert_text_only_payload(header)
+            if value and value.strip():
+                assert_text_only_payload(value)
+
+
 def scrub_text(
     raw_text: str,
     *,
@@ -700,12 +777,11 @@ def scrub_text(
 ) -> ScrubResult:
     started = time.perf_counter()
     active_salt = resolve_pii_hash_salt(salt)
-    if not isinstance(raw_text, str):
-        assert_text_only_payload(raw_text)
+    # Enforce text-only guard before and after scrubbing so binary/media inputs cannot slip through.
+    assert_text_only_payload(raw_text)
 
     ctx = _ScrubContext(active_salt)
     scrubbed_text = _scrub_free_text_segment(raw_text, ctx, enable_name_heuristics=True)
-    # Enforce hard text-only privacy guard before returning any scrubbed output.
     validated_text = assert_text_only_payload(scrubbed_text)
 
     duration_ms = int(round((time.perf_counter() - started) * 1000))
@@ -736,6 +812,7 @@ def scrub_document(
 ) -> ScrubResult:
     started = time.perf_counter()
     active_salt = resolve_pii_hash_salt(salt)
+    _validate_raw_document_text_only(document)
     ctx = _ScrubContext(active_salt)
 
     if document.rows:
@@ -783,7 +860,7 @@ def scrub_document(
         ocr_used=document.ocr_used,
         ocr_engine=document.ocr_engine,
         page_count=document.page_count,
-        row_count=document.row_count,
+        row_count=document.row_count or len(document.rows),
         char_count=len(validated_text),
         redaction_counts=ctx.redaction_counts,
         lab_hashes_generated=ctx.lab_hashes_generated,
