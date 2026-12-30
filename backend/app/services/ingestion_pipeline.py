@@ -1,5 +1,4 @@
 import logging
-import re
 import time
 import uuid
 from datetime import UTC, datetime
@@ -31,16 +30,16 @@ IDEMPOTENT_PROCESSED_STATUSES = frozenset(
     {"scrubbed", "extracting", "needs_review", "approved", "rejected"}
 )
 
-_SAFE_PARSE_ERROR_CODES = frozenset(
-    {
-        "corrupted_file",
-        "empty_file",
-        "file_limit_exceeded",
-        "ocr_unavailable",
-        "ocr_failed",
-        "ocr_timeout",
-    }
-)
+_PARSE_ERROR_MESSAGES: dict[str, str] = {
+    "corrupted_file": "Uploaded file could not be read or appears corrupted.",
+    "empty_file": "Uploaded file contains no extractable text or data rows.",
+    "file_limit_exceeded": "Uploaded file exceeds server parsing or OCR size limits.",
+    "ocr_unavailable": "Local OCR engine is not available on the server.",
+    "ocr_failed": "Local OCR engine failed while processing the uploaded file.",
+    "ocr_timeout": "Local OCR processing timed out.",
+    "ocr_required": "Local OCR is required for this file format.",
+    "unsupported_format": "Unsupported file format.",
+}
 
 _EXTENSION_TO_PARSER: dict[str, str] = {
     ".csv": "csv",
@@ -66,34 +65,21 @@ _MIME_TO_PARSER: dict[str, str] = {
     "image/jpg": "image_ocr",
 }
 
-_CONTROL_CHAR_RE = re.compile(r"[\x00-\x1f\x7f]+")
-_WHITESPACE_RE = re.compile(r"\s+")
-_MAX_ERROR_MESSAGE_CHARS = 240
-
-
 def _elapsed_ms(started: float) -> int:
     return max(0, int(round((time.perf_counter() - started) * 1000)))
 
 
 def _infer_parser_name(filename: str, content_type: str | None) -> str | None:
     extension = Path(filename.strip()).suffix.lower()
-    if extension in _EXTENSION_TO_PARSER:
-        return _EXTENSION_TO_PARSER[extension]
+    if extension:
+        return _EXTENSION_TO_PARSER.get(extension)
     if content_type:
         normalized_mime = content_type.split(";", 1)[0].strip().lower()
         return _MIME_TO_PARSER.get(normalized_mime)
     return None
 
 
-def _sanitize_error_message(message: str, *, fallback: str) -> str:
-    cleaned = _CONTROL_CHAR_RE.sub(" ", message)
-    collapsed = _WHITESPACE_RE.sub(" ", cleaned).strip()
-    if not collapsed:
-        return fallback
-    return collapsed[:_MAX_ERROR_MESSAGE_CHARS]
-
-
-def _classify_processing_error(exc: Exception) -> tuple[str, str]:
+def _classify_processing_error(exc: Exception, *, stage: str) -> tuple[str, str]:
     if isinstance(exc, FileNotFoundError):
         return (
             "missing_encrypted_file",
@@ -110,15 +96,9 @@ def _classify_processing_error(exc: Exception) -> tuple[str, str]:
             "Encrypted upload file could not be decrypted.",
         )
     if isinstance(exc, DocumentParseError):
-        if exc.error_code in _SAFE_PARSE_ERROR_CODES:
-            return (
-                exc.error_code,
-                _sanitize_error_message(str(exc), fallback="Document parsing failed."),
-            )
-        if exc.error_code == "ocr_required":
-            return ("ocr_required", "Local OCR is required for this file format.")
-        if exc.error_code == "unsupported_format":
-            return ("unsupported_format", "Unsupported file format.")
+        message = _PARSE_ERROR_MESSAGES.get(exc.error_code)
+        if message is not None:
+            return (exc.error_code, message)
         return ("parse_failed", "Document parsing failed.")
     if isinstance(exc, TextOnlyPayloadError):
         return (
@@ -126,14 +106,27 @@ def _classify_processing_error(exc: Exception) -> tuple[str, str]:
             "Extracted content failed text-only privacy validation.",
         )
     if isinstance(exc, ValueError):
-        if "PII_HASH_SALT" in str(exc):
+        exc_text = str(exc)
+        if "PII_HASH_SALT" in exc_text:
             return (
                 "pii_config_error",
                 "PII hashing configuration is invalid on the server.",
             )
+        if stage == "parse":
+            if "OCR_" in exc_text or "OCR " in exc_text:
+                return (
+                    "ocr_config_error",
+                    "Local OCR configuration is invalid on the server.",
+                )
+            return ("parse_failed", "Document parsing failed.")
+        if stage == "scrub":
+            return (
+                "pii_scrub_failed",
+                "Failed to de-identify extracted report text.",
+            )
         return (
-            "pii_scrub_failed",
-            "Failed to de-identify extracted report text.",
+            "processing_failed",
+            "Unexpected error while processing uploaded report.",
         )
     if isinstance(exc, RuntimeError) and "FILE_ENCRYPTION_KEY" in str(exc):
         return (
@@ -269,7 +262,7 @@ def process_upload_batch(
             duration_ms=_elapsed_ms(started),
         )
 
-    if not encrypted_storage_path:
+    if not encrypted_storage_path or batch.raw_deleted_at is not None:
         logger.warning(
             "Batch processing failed batch_id=%s error_code=missing_encrypted_file",
             batch_id,
@@ -278,7 +271,7 @@ def process_upload_batch(
             db,
             batch,
             error_code="missing_encrypted_file",
-            error_message="Encrypted upload file path is missing.",
+            error_message="Encrypted upload file is unavailable.",
             parser_used=inferred_parser,
             duration_ms=_elapsed_ms(started),
         )
@@ -287,9 +280,11 @@ def process_upload_batch(
     db.commit()
 
     parsed: ParsedDocument | None = None
+    stage = "decrypt"
     try:
         # Decrypt raw upload strictly in memory; never write plaintext files to disk.
         raw_bytes = read_encrypted_batch(encrypted_storage_path)
+        stage = "parse"
         parsed = parse_document(
             raw_bytes,
             filename=filename,
@@ -297,10 +292,12 @@ def process_upload_batch(
             ocr_engine=ocr_engine,
         )
         del raw_bytes
+        stage = "scrub"
         scrub_result = scrub_document(parsed)
+        stage = "guard"
         validated_text = assert_text_only_payload(scrub_result.scrubbed_text)
     except Exception as exc:
-        error_code, error_message = _classify_processing_error(exc)
+        error_code, error_message = _classify_processing_error(exc, stage=stage)
         failed_parser = _resolve_failed_parser(parsed, inferred_parser, error_code)
         # Never log exception messages or file contents; log only sanitized metadata.
         logger.warning(
@@ -316,7 +313,9 @@ def process_upload_batch(
         )
         if failed_batch is None:
             return {"batch_id": str(batch_id), "status": "not_found"}
-        if failed_batch.upload_state != "completed" or failed_batch.status != "parsing":
+        if failed_batch.upload_state != "completed":
+            return {"batch_id": str(failed_batch.id), "status": failed_batch.upload_state}
+        if failed_batch.status != "parsing":
             return {"batch_id": str(failed_batch.id), "status": failed_batch.status}
         return _mark_batch_failed(
             db,
@@ -327,7 +326,7 @@ def process_upload_batch(
             ocr_used=(
                 parsed.ocr_used
                 if parsed is not None
-                else failed_parser in {"image_ocr", "pdf_ocr"}
+                else error_code in {"ocr_failed", "ocr_timeout"}
             ),
             ocr_engine=parsed.ocr_engine if parsed is not None else None,
             page_count=parsed.page_count if parsed is not None else 0,
@@ -344,7 +343,9 @@ def process_upload_batch(
     )
     if locked_batch is None:
         return {"batch_id": str(batch_id), "status": "not_found"}
-    if locked_batch.upload_state != "completed" or locked_batch.status != "parsing":
+    if locked_batch.upload_state != "completed":
+        return {"batch_id": str(locked_batch.id), "status": locked_batch.upload_state}
+    if locked_batch.status != "parsing":
         return {"batch_id": str(locked_batch.id), "status": locked_batch.status}
 
     locked_batch.scrubbed_text = validated_text

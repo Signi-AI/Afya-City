@@ -38,6 +38,7 @@ from app.services.audit import (
     sanitize_audit_metadata,
 )
 from app.services.llm.guard import TextOnlyPayloadError, assert_text_only_payload
+from app.services.parsing import DocumentParseError
 from app.services.parsing import parse_document as real_parse_document
 from app.services.pii import LAB_HASH_TOKEN_RE, REDACTED_PERSON_TOKEN, REDACTED_PHONE_TOKEN
 from app.worker.tasks import process_batch
@@ -490,7 +491,6 @@ def test_pipeline_failure_modes_set_failed_state_and_sanitize_logs(
         db_session, role_key="lab_tech", username="pip_fail_tech", facility_id=facility.id
     )
 
-    # 1. Decryption failure (corrupted ciphertext on disk).
     decrypt_batch = _create_encrypted_batch_row(
         db_session,
         facility_id=facility.id,
@@ -511,8 +511,27 @@ def test_pipeline_failure_modes_set_failed_state_and_sanitize_logs(
     assert decrypt_batch.scrub_report_json is not None
     assert decrypt_batch.scrub_report_json["error_code"] == "decryption_failed"
     assert decrypt_batch.scrub_report_json["parser_used"] == "csv"
+    assert decrypt_batch.scrub_report_json["ocr_used"] is False
 
-    # 2. Missing encrypted file on disk.
+    decrypt_image_batch = _create_encrypted_batch_row(
+        db_session,
+        facility_id=facility.id,
+        user_id=user.id,
+        filename="tampered_scan.png",
+        content_type="image/png",
+        raw_bytes=b"fake-image",
+    )
+    assert decrypt_image_batch.encrypted_storage_path is not None
+    resolve_storage_path(decrypt_image_batch.encrypted_storage_path).write_bytes(b"bad-cipher")
+    assert process_batch(str(decrypt_image_batch.id)) == {
+        "batch_id": str(decrypt_image_batch.id),
+        "status": "failed",
+    }
+    db_session.refresh(decrypt_image_batch)
+    assert decrypt_image_batch.scrub_report_json is not None
+    assert decrypt_image_batch.scrub_report_json["error_code"] == "decryption_failed"
+    assert decrypt_image_batch.scrub_report_json["ocr_used"] is False
+
     missing_file_batch = _create_encrypted_batch_row(
         db_session,
         facility_id=facility.id,
@@ -532,25 +551,25 @@ def test_pipeline_failure_modes_set_failed_state_and_sanitize_logs(
     assert missing_file_batch.scrub_report_json is not None
     assert missing_file_batch.scrub_report_json["error_code"] == "missing_encrypted_file"
 
-    # 3. Corrupted PDF file.
     corrupt_pdf = _create_encrypted_batch_row(
         db_session,
         facility_id=facility.id,
         user_id=user.id,
         filename="broken.pdf",
         content_type="application/pdf",
-        raw_bytes=b"not-a-valid-pdf-document",
+        raw_bytes=b"Amina-not-a-valid-pdf-document",
     )
-    assert process_batch(str(corrupt_pdf.id)) == {
-        "batch_id": str(corrupt_pdf.id),
-        "status": "failed",
-    }
+    with caplog.at_level(logging.WARNING):
+        assert process_batch(str(corrupt_pdf.id)) == {
+            "batch_id": str(corrupt_pdf.id),
+            "status": "failed",
+        }
     db_session.refresh(corrupt_pdf)
     assert corrupt_pdf.upload_state == "failed"
     assert corrupt_pdf.scrub_report_json is not None
     assert corrupt_pdf.scrub_report_json["error_code"] == "corrupted_file"
+    assert "Amina" not in caplog.text
 
-    # 4. Empty CSV file.
     empty_csv = _create_encrypted_batch_row(
         db_session,
         facility_id=facility.id,
@@ -568,7 +587,6 @@ def test_pipeline_failure_modes_set_failed_state_and_sanitize_logs(
     assert empty_csv.scrub_report_json is not None
     assert empty_csv.scrub_report_json["error_code"] == "empty_file"
 
-    # 5. Pixel cap exceeded on image OCR.
     monkeypatch.setenv("OCR_MAX_IMAGE_PIXELS", "100000")
     get_settings.cache_clear()
     oversized_img = _create_encrypted_batch_row(
@@ -587,16 +605,16 @@ def test_pipeline_failure_modes_set_failed_state_and_sanitize_logs(
     assert oversized_img.upload_state == "failed"
     assert oversized_img.scrub_report_json is not None
     assert oversized_img.scrub_report_json["error_code"] == "file_limit_exceeded"
+    assert oversized_img.scrub_report_json["ocr_used"] is False
     monkeypatch.setenv("OCR_MAX_IMAGE_PIXELS", "25000000")
     get_settings.cache_clear()
 
-    # 6. Unsupported format and inactive report_type.
     unsupported_batch = _create_encrypted_batch_row(
         db_session,
         facility_id=facility.id,
         user_id=user.id,
         filename="secret_patient_name.weirdext",
-        content_type="application/octet-stream",
+        content_type="text/csv",
         raw_bytes=b"hello",
     )
     assert process_batch(str(unsupported_batch.id)) == {
@@ -607,6 +625,7 @@ def test_pipeline_failure_modes_set_failed_state_and_sanitize_logs(
     assert unsupported_batch.upload_state == "failed"
     assert unsupported_batch.scrub_report_json is not None
     assert unsupported_batch.scrub_report_json["error_code"] == "unsupported_format"
+    assert unsupported_batch.scrub_report_json["parser_used"] is None
     assert "weirdext" not in (unsupported_batch.scrub_report_json["error_message"] or "")
     assert "secret_patient_name" not in (unsupported_batch.scrub_report_json["error_message"] or "")
 
@@ -628,7 +647,6 @@ def test_pipeline_failure_modes_set_failed_state_and_sanitize_logs(
     assert cholera_batch.scrub_report_json is not None
     assert cholera_batch.scrub_report_json["error_code"] == "unsupported_report_type"
 
-    # 7. Text-only guard failure.
     guard_batch = _create_encrypted_batch_row(
         db_session,
         facility_id=facility.id,
@@ -652,7 +670,32 @@ def test_pipeline_failure_modes_set_failed_state_and_sanitize_logs(
     assert "iVBORw0KGgo" not in (guard_batch.scrub_report_json["error_message"] or "")
     monkeypatch.setattr(ingestion_pipeline, "assert_text_only_payload", assert_text_only_payload)
 
-    # 8. Unexpected exception containing raw PII never leaks into report, audit, or worker logs.
+    parse_pii_batch = _create_encrypted_batch_row(
+        db_session,
+        facility_id=facility.id,
+        user_id=user.id,
+        filename="ocr_error.png",
+        content_type="image/png",
+        raw_bytes=b"dummy",
+    )
+
+    def fail_parse_with_pii(*_args: Any, **_kwargs: Any):
+        raise DocumentParseError(
+            "ocr_failed", "Tesseract failed on Amina Mwambene +255712000111 SYN-SECRET-77"
+        )
+
+    monkeypatch.setattr(ingestion_pipeline, "parse_document", fail_parse_with_pii)
+    assert process_batch(str(parse_pii_batch.id)) == {
+        "batch_id": str(parse_pii_batch.id),
+        "status": "failed",
+    }
+    db_session.refresh(parse_pii_batch)
+    assert parse_pii_batch.scrub_report_json is not None
+    assert parse_pii_batch.scrub_report_json["error_code"] == "ocr_failed"
+    assert parse_pii_batch.scrub_report_json["ocr_used"] is True
+    for leaked_value in ("Amina Mwambene", "+255712000111", "SYN-SECRET-77"):
+        assert leaked_value not in json.dumps(parse_pii_batch.scrub_report_json)
+
     pii_crash_batch = _create_encrypted_batch_row(
         db_session,
         facility_id=facility.id,
@@ -704,8 +747,28 @@ def test_pipeline_failure_modes_set_failed_state_and_sanitize_logs(
         }
     ) == {"parser_used": "csv"}
 
-    # 9. Missing encrypted_storage_path and invalid PII_HASH_SALT fail cleanly without leaks.
     monkeypatch.setattr(ingestion_pipeline, "parse_document", real_parse_document)
+    monkeypatch.setenv("OCR_ENGINE", "unsupported_custom_engine")
+    get_settings.cache_clear()
+    bad_ocr_cfg_batch = _create_encrypted_batch_row(
+        db_session,
+        facility_id=facility.id,
+        user_id=user.id,
+        filename="en_scanned_slip.png",
+        content_type="image/png",
+        raw_bytes=(SYNTHETIC_REPORTS_DIR / "en_scanned_slip.png").read_bytes(),
+    )
+    assert process_batch(str(bad_ocr_cfg_batch.id)) == {
+        "batch_id": str(bad_ocr_cfg_batch.id),
+        "status": "failed",
+    }
+    db_session.refresh(bad_ocr_cfg_batch)
+    assert bad_ocr_cfg_batch.scrub_report_json is not None
+    assert bad_ocr_cfg_batch.scrub_report_json["error_code"] == "ocr_config_error"
+    assert "unsupported_custom_engine" not in json.dumps(bad_ocr_cfg_batch.scrub_report_json)
+    monkeypatch.setenv("OCR_ENGINE", "tesseract")
+    get_settings.cache_clear()
+
     no_path_batch = _create_encrypted_batch_row(
         db_session,
         facility_id=facility.id,
@@ -723,6 +786,24 @@ def test_pipeline_failure_modes_set_failed_state_and_sanitize_logs(
     assert no_path_batch.upload_state == "failed"
     assert no_path_batch.scrub_report_json is not None
     assert no_path_batch.scrub_report_json["error_code"] == "missing_encrypted_file"
+
+    deleted_raw_batch = _create_encrypted_batch_row(
+        db_session,
+        facility_id=facility.id,
+        user_id=user.id,
+        filename="retained_expired.csv",
+        content_type="text/csv",
+        raw_bytes=b"Lab No,Result\nSYN-RET-1,R\n",
+    )
+    deleted_raw_batch.raw_deleted_at = datetime.now(UTC)
+    db_session.commit()
+    assert process_batch(str(deleted_raw_batch.id)) == {
+        "batch_id": str(deleted_raw_batch.id),
+        "status": "failed",
+    }
+    db_session.refresh(deleted_raw_batch)
+    assert deleted_raw_batch.scrub_report_json is not None
+    assert deleted_raw_batch.scrub_report_json["error_code"] == "missing_encrypted_file"
 
     monkeypatch.setenv("PII_HASH_SALT", "change_me_never_store_in_db")
     get_settings.cache_clear()
@@ -745,6 +826,38 @@ def test_pipeline_failure_modes_set_failed_state_and_sanitize_logs(
     assert "change_me_never_store_in_db" not in json.dumps(bad_salt_batch.scrub_report_json)
     monkeypatch.setenv("PII_HASH_SALT", TEST_PII_SALT)
     get_settings.cache_clear()
+
+    with pytest.raises(ValueError, match="Invalid batch_id UUID") as exc_info:
+        process_batch("Amina Mwambene +255712000111")
+    assert "Amina" not in str(exc_info.value)
+
+    aborted_mid_parse_batch = _create_encrypted_batch_row(
+        db_session,
+        facility_id=facility.id,
+        user_id=user.id,
+        filename="aborted_mid_parse.csv",
+        content_type="text/csv",
+        raw_bytes=b"Lab No,Result\nSYN-MID-1,R\n",
+    )
+
+    def abort_during_parse(*args: Any, **kwargs: Any):
+        row = db_session.scalar(
+            select(UploadBatch).where(UploadBatch.id == aborted_mid_parse_batch.id)
+        )
+        assert row is not None
+        row.upload_state = "aborted"
+        db_session.commit()
+        return real_parse_document(*args, **kwargs)
+
+    monkeypatch.setattr(ingestion_pipeline, "parse_document", abort_during_parse)
+    assert process_batch(str(aborted_mid_parse_batch.id)) == {
+        "batch_id": str(aborted_mid_parse_batch.id),
+        "status": "aborted",
+    }
+    db_session.refresh(aborted_mid_parse_batch)
+    assert aborted_mid_parse_batch.upload_state == "aborted"
+    assert aborted_mid_parse_batch.scrubbed_text is None
+    monkeypatch.setattr(ingestion_pipeline, "parse_document", real_parse_document)
 
 
 def test_batch_detail_rbac_facility_scoping_and_field_stripping(
@@ -879,6 +992,54 @@ def test_batch_detail_rbac_facility_scoping_and_field_stripping(
         == 404
     )
 
+    batch_a.scrub_report_json = {
+        "schema_version": "   ",
+        "parser_used": "   ",
+        "ocr_used": "false",
+        "page_count": -3,
+        "row_count": "not-an-int",
+        "char_count": True,
+        "redaction_counts": {"person": -2, "phone": "5", "lab_number": 2},
+        "total_redactions": -10,
+        "lab_hashes_generated": -1,
+        "duration_ms": -5,
+        "completed_at": "   ",
+        "error_code": "   ",
+    }
+    db_session.commit()
+    malformed_detail = pipeline_client.get(url, headers=tech_a_headers)
+    assert malformed_detail.status_code == 200
+    malformed_body = malformed_detail.json()
+    assert malformed_body["scrub_summary"] == {
+        "parser_used": None,
+        "ocr_used": False,
+        "total_redactions": 0,
+        "error_code": None,
+    }
+    assert malformed_body["scrub_report_json"] == {
+        "schema_version": "1.0",
+        "parser_used": None,
+        "ocr_used": False,
+        "ocr_engine": None,
+        "page_count": 0,
+        "row_count": 0,
+        "char_count": 0,
+        "redaction_counts": {
+            "person": 0,
+            "phone": 0,
+            "lab_number": 2,
+            "email": 0,
+            "id_number": 0,
+            "address": 0,
+        },
+        "total_redactions": 0,
+        "lab_hashes_generated": 0,
+        "duration_ms": 0,
+        "completed_at": None,
+        "error_code": None,
+        "error_message": None,
+    }
+
 
 def test_reprocess_batch_rbac_state_guards_audit_and_recovery(
     pipeline_client: TestClient,
@@ -886,6 +1047,7 @@ def test_reprocess_batch_rbac_state_guards_audit_and_recovery(
     captured_celery_calls: CeleryCallList,
     bind_worker_session: None,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     facility_a = _create_facility(db_session, code="SYN-REP-A", name="Reprocess Clinic A")
     facility_b = _create_facility(db_session, code="SYN-REP-B", name="Reprocess Clinic B")
@@ -1066,19 +1228,43 @@ def test_reprocess_batch_rbac_state_guards_audit_and_recovery(
         == 400
     )
 
-    # Reprocess survives transient broker failure cleanly.
+    # Failed batch whose raw encrypted file was removed by retention policy cannot be reprocessed.
+    retention_deleted_batch = _create_encrypted_batch_row(
+        db_session,
+        facility_id=facility_a.id,
+        user_id=tech_a.id,
+        filename="expired_raw.csv",
+        content_type="text/csv",
+        raw_bytes=valid_csv,
+        upload_state="failed",
+        status_value="parsing",
+    )
+    retention_deleted_batch.raw_deleted_at = datetime.now(UTC)
+    db_session.commit()
+    assert (
+        pipeline_client.post(
+            f"/api/v1/uploads/batches/{retention_deleted_batch.id}/reprocess",
+            headers=tech_a_headers,
+        ).status_code
+        == 400
+    )
+
+    # Reprocess survives transient broker failure cleanly without logging broker credentials.
     failed_batch.upload_state = "failed"
     failed_batch.status = "parsing"
     db_session.commit()
 
     def broken_delay(*_args: Any, **_kwargs: Any) -> None:
-        raise ConnectionError("Redis unavailable")
+        raise ConnectionError("Error connecting to redis://:super_secret_redis_pw@redis:6379/0")
 
     monkeypatch.setattr(uploads_service.process_batch, "delay", broken_delay)
-    resilient_resp = pipeline_client.post(url, headers=tech_a_headers)
+    with caplog.at_level(logging.ERROR, logger="app.services.uploads"):
+        resilient_resp = pipeline_client.post(url, headers=tech_a_headers)
     assert resilient_resp.status_code == 202
     assert resilient_resp.json()["upload_state"] == "completed"
     assert resilient_resp.json()["status"] == "uploaded"
+    assert f"batch_id={failed_batch.id}" in caplog.text
+    assert "super_secret_redis_pw" not in caplog.text
 
 
 def test_concurrent_process_batch_runs_only_once_via_row_lock() -> None:

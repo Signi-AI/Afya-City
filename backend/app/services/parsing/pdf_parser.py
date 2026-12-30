@@ -1,4 +1,5 @@
 import io
+import logging
 from collections.abc import Callable
 
 from pypdf import PdfReader
@@ -13,6 +14,9 @@ from app.services.parsing.base import (
     normalize_text_block,
 )
 from app.services.parsing.ocr import OCREngine, extract_pdf_pages_with_ocr, get_ocr_engine
+
+# Suppress pypdf internal warnings that can echo raw header bytes from malformed uploads.
+logging.getLogger("pypdf").setLevel(logging.CRITICAL)
 
 PageOCRExtractor = Callable[[bytes, list[int]], dict[int, str]]
 

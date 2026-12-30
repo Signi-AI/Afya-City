@@ -141,16 +141,24 @@ def _get_batch_for_write(
 
 
 def _as_optional_str(value: Any) -> str | None:
-    if isinstance(value, str) and value:
-        return value
+    if isinstance(value, str):
+        cleaned = value.strip()
+        if cleaned:
+            return cleaned
     return None
 
 
-def _as_int(value: Any, default: int = 0) -> int:
+def _as_bool(value: Any, default: bool = False) -> bool:
+    if isinstance(value, bool):
+        return value
+    return default
+
+
+def _as_non_negative_int(value: Any, default: int = 0) -> int:
     if isinstance(value, bool):
         return default
     if isinstance(value, int):
-        return value
+        return value if value >= 0 else default
     return default
 
 
@@ -159,8 +167,8 @@ def _build_scrub_summary(raw_report: dict[str, Any] | None) -> ScrubSummaryRespo
         return None
     return ScrubSummaryResponse(
         parser_used=_as_optional_str(raw_report.get("parser_used")),
-        ocr_used=bool(raw_report.get("ocr_used", False)),
-        total_redactions=_as_int(raw_report.get("total_redactions"), 0),
+        ocr_used=_as_bool(raw_report.get("ocr_used"), False),
+        total_redactions=_as_non_negative_int(raw_report.get("total_redactions"), 0),
         error_code=_as_optional_str(raw_report.get("error_code")),
     )
 
@@ -171,25 +179,25 @@ def _build_scrub_report(raw_report: dict[str, Any] | None) -> ScrubReportRespons
     raw_counts = raw_report.get("redaction_counts")
     counts_dict = raw_counts if isinstance(raw_counts, dict) else {}
     redaction_counts = ScrubRedactionCounts(
-        person=_as_int(counts_dict.get("person"), 0),
-        phone=_as_int(counts_dict.get("phone"), 0),
-        lab_number=_as_int(counts_dict.get("lab_number"), 0),
-        email=_as_int(counts_dict.get("email"), 0),
-        id_number=_as_int(counts_dict.get("id_number"), 0),
-        address=_as_int(counts_dict.get("address"), 0),
+        person=_as_non_negative_int(counts_dict.get("person"), 0),
+        phone=_as_non_negative_int(counts_dict.get("phone"), 0),
+        lab_number=_as_non_negative_int(counts_dict.get("lab_number"), 0),
+        email=_as_non_negative_int(counts_dict.get("email"), 0),
+        id_number=_as_non_negative_int(counts_dict.get("id_number"), 0),
+        address=_as_non_negative_int(counts_dict.get("address"), 0),
     )
     return ScrubReportResponse(
         schema_version=_as_optional_str(raw_report.get("schema_version")) or "1.0",
         parser_used=_as_optional_str(raw_report.get("parser_used")),
-        ocr_used=bool(raw_report.get("ocr_used", False)),
+        ocr_used=_as_bool(raw_report.get("ocr_used"), False),
         ocr_engine=_as_optional_str(raw_report.get("ocr_engine")),
-        page_count=_as_int(raw_report.get("page_count"), 0),
-        row_count=_as_int(raw_report.get("row_count"), 0),
-        char_count=_as_int(raw_report.get("char_count"), 0),
+        page_count=_as_non_negative_int(raw_report.get("page_count"), 0),
+        row_count=_as_non_negative_int(raw_report.get("row_count"), 0),
+        char_count=_as_non_negative_int(raw_report.get("char_count"), 0),
         redaction_counts=redaction_counts,
-        total_redactions=_as_int(raw_report.get("total_redactions"), 0),
-        lab_hashes_generated=_as_int(raw_report.get("lab_hashes_generated"), 0),
-        duration_ms=_as_int(raw_report.get("duration_ms"), 0),
+        total_redactions=_as_non_negative_int(raw_report.get("total_redactions"), 0),
+        lab_hashes_generated=_as_non_negative_int(raw_report.get("lab_hashes_generated"), 0),
+        duration_ms=_as_non_negative_int(raw_report.get("duration_ms"), 0),
         completed_at=_as_optional_str(raw_report.get("completed_at")),
         error_code=_as_optional_str(raw_report.get("error_code")),
         error_message=_as_optional_str(raw_report.get("error_message")),
@@ -593,8 +601,12 @@ def complete_upload(
     # Pass only batch_id to Redis/Celery; never transmit file bytes, OCR text, or PII.
     try:
         process_batch.delay(str(batch.id))
-    except Exception:
-        logger.exception("Failed to enqueue uploads.process_batch for batch_id=%s", batch.id)
+    except Exception as exc:
+        logger.error(
+            "Failed to enqueue uploads.process_batch for batch_id=%s exc_type=%s",
+            batch.id,
+            type(exc).__name__,
+        )
     db.refresh(batch)
 
     return _build_batch_response(batch, received_chunks=len(chunks))
@@ -828,7 +840,7 @@ def reprocess_upload_batch(
                 f"and status='{batch.status}'."
             ),
         )
-    if not batch.encrypted_storage_path:
+    if not batch.encrypted_storage_path or batch.raw_deleted_at is not None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Cannot reprocess batch without an encrypted uploaded file.",
@@ -867,8 +879,12 @@ def reprocess_upload_batch(
     # Pass only batch_id to Redis/Celery; never transmit file bytes, OCR text, or PII.
     try:
         process_batch.delay(str(batch.id))
-    except Exception:
-        logger.exception("Failed to enqueue uploads.process_batch for batch_id=%s", batch.id)
+    except Exception as exc:
+        logger.error(
+            "Failed to enqueue uploads.process_batch for batch_id=%s exc_type=%s",
+            batch.id,
+            type(exc).__name__,
+        )
     db.refresh(batch)
 
     received_chunks = _count_received_chunks(db, batch.id)
