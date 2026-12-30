@@ -1,0 +1,51 @@
+from app.services.pii.hashing import (
+    DEFAULT_PLACEHOLDER_PII_SALT,
+    LAB_HASH_HEX_LENGTH,
+    LAB_HASH_TOKEN_PREFIX,
+    LAB_HASH_TOKEN_RE,
+    LAB_HASH_TOKEN_SUFFIX,
+    format_lab_hash_token,
+    hash_lab_identifier,
+    resolve_pii_hash_salt,
+    validate_pii_hash_salt,
+)
+from app.services.pii.patterns import (
+    CLINICAL_AND_FACILITY_ALLOWLIST,
+    EXTRA_PII_HEADER_ALIASES,
+    PII_CATEGORY_ORDER,
+    REDACTED_ADDRESS_TOKEN,
+    REDACTED_EMAIL_TOKEN,
+    REDACTED_ID_TOKEN,
+    REDACTED_PERSON_TOKEN,
+    REDACTED_PHONE_TOKEN,
+)
+from app.services.pii.scrubber import (
+    SCRUB_REPORT_SCHEMA_VERSION,
+    ScrubResult,
+    scrub_document,
+    scrub_text,
+)
+
+__all__ = [
+    "CLINICAL_AND_FACILITY_ALLOWLIST",
+    "DEFAULT_PLACEHOLDER_PII_SALT",
+    "EXTRA_PII_HEADER_ALIASES",
+    "LAB_HASH_HEX_LENGTH",
+    "LAB_HASH_TOKEN_PREFIX",
+    "LAB_HASH_TOKEN_RE",
+    "LAB_HASH_TOKEN_SUFFIX",
+    "PII_CATEGORY_ORDER",
+    "REDACTED_ADDRESS_TOKEN",
+    "REDACTED_EMAIL_TOKEN",
+    "REDACTED_ID_TOKEN",
+    "REDACTED_PERSON_TOKEN",
+    "REDACTED_PHONE_TOKEN",
+    "SCRUB_REPORT_SCHEMA_VERSION",
+    "ScrubResult",
+    "format_lab_hash_token",
+    "hash_lab_identifier",
+    "resolve_pii_hash_salt",
+    "scrub_document",
+    "scrub_text",
+    "validate_pii_hash_salt",
+]
