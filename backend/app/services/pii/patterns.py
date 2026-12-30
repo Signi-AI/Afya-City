@@ -340,9 +340,9 @@ _BOUNDARY_LABEL_ALT = _alternation(ALL_BOUNDARY_LABELS)
 _LABEL_SEP = r"(?:[ \t]*\.?[ \t]*[:=][ \t]*|[ \t]+-[ \t]+|[ \t]*\.[ \t]+)"
 _NEXT_STOP_BODY = (
     rf"[ \t]*[|;\r\n]|"
-    rf"[ \t]+\[(?:LAB_HASH:|REDACTED_)|"
-    rf"[ \t]+(?:{_BOUNDARY_LABEL_ALT})(?:[ \t]*\.?[ \t]*[:=#]|[ \t]+-[ \t]+)|"
-    rf"[ \t]*,[ \t]*(?:{_BOUNDARY_LABEL_ALT})(?:[ \t]*\.?[ \t]*[:=#]|[ \t]+-[ \t]+)|"
+    rf"(?:[ \t]+[\(\[/]?|[ \t]*[\(\[/])[ \t]*\[(?:LAB_HASH:|REDACTED_)|"
+    rf"(?:[ \t]+[\(\[/]?|[ \t]*[,/\(])[ \t]*(?:{_BOUNDARY_LABEL_ALT})"
+    rf"(?:[ \t]*\.?[ \t]*[:=#]|[ \t]+-[ \t]+)|"
     rf"$"
 )
 _NEXT_LABEL_STOP = rf"(?={_NEXT_STOP_BODY})"
@@ -356,10 +356,18 @@ _LABEL_PREFIX_ANCHOR = r"(?:(?<=^)|(?<=[|;,\t\n])|(?<=\]))[ \t]*(?:[\]\}\)\[\(\{
 _LAB_LABEL_ALT = _alternation(LAB_NUMBER_LABELS)
 LAB_NUMBER_LABEL_RE = re.compile(
     rf"(?P<prefix>"
-    rf"(?:\b(?:{_LAB_LABEL_ALT})(?:[ \t]*\.?[ \t]*[:=#][ \t]*|[ \t]+-[ \t]+|[ \t]*\.[ \t]+|[ \t]+))"
+    rf"(?:\b(?:{_LAB_LABEL_ALT})(?:[ \t]*\.?[ \t]*[:=#][ \t]*|[ \t]+-[ \t]+|[ \t]*\.[ \t]+))"
     rf"|(?:\b(?:{_alternation(LAB_HASH_SIGN_LABELS)})[ \t]*#[ \t]*[:=\-]?[ \t]*)"
     rf")"
     rf"(?P<value>[^\r\n|;]+?)"
+    rf"{_LAB_TRAILING_STOP}",
+    re.IGNORECASE,
+)
+
+# Space-only lab labels require a digit-bearing ID token so prose stays intact.
+SPACE_LAB_NUMBER_LABEL_RE = re.compile(
+    rf"(?P<prefix>\b(?:{_LAB_LABEL_ALT})[ \t]+)"
+    rf"(?P<value>(?=[A-Za-z0-9\-/_]*\d)[A-Za-z0-9][A-Za-z0-9\-/_]*)"
     rf"{_LAB_TRAILING_STOP}",
     re.IGNORECASE,
 )
@@ -397,7 +405,7 @@ ADDRESS_LABEL_RE = re.compile(
 STRICT_PERSON_LABEL_RE = re.compile(
     rf"(?P<prefix>"
     rf"(?:\b(?:{_alternation(STRICT_PERSON_LABELS)}){_LABEL_SEP})"
-    rf"|(?:\b(?:{_alternation(UNAMBIGUOUS_SPACE_PERSON_LABELS)})[ \t]+(?=[A-Z]))"
+    rf"|(?:\b(?:{_alternation(UNAMBIGUOUS_SPACE_PERSON_LABELS)})[ \t]+(?=(?-i:[A-Z])))"
     rf")"
     rf"(?P<value>[^\r\n|;]+?)"
     rf"{_TRAILING_NOISE_NEXT_STOP}",
@@ -412,12 +420,6 @@ ANCHORED_PERSON_LABEL_RE = re.compile(
     re.IGNORECASE,
 )
 
-_CLINICAL_LABEL_ALT = _alternation(CLINICAL_SEGMENT_LABELS)
-CLINICAL_SEGMENT_START_RE = re.compile(
-    rf"^[ \t]*(?:[\]\}}\)\[\(\{{•*][ \t]*)*(?:{_CLINICAL_LABEL_ALT})[ \t]*[:=\-.]",
-    re.IGNORECASE,
-)
-
 NORMALIZED_BOUNDARY_LABELS: frozenset[str] = frozenset(
     label.lower() for label in ALL_BOUNDARY_LABELS
 )
@@ -425,8 +427,9 @@ NORMALIZED_BOUNDARY_LABELS: frozenset[str] = frozenset(
 UNLABELLED_LAB_ID_RE = re.compile(
     r"(?<![A-Za-z0-9_/\-])"
     r"(?:"
-    r"SYN-[A-Z0-9]{2,12}-\d{4}-\d{2,6}"
+    r"SYN[-/][A-Z0-9]{2,12}[-/]\d{4}[-/]\d{2,6}"
     r"|(?:LAB|SPEC|SMP|MRN|OPD|IPD|PAT|FILE)[-/](?:\d{4}[-/])?[A-Z0-9]{2,12}(?:[-/][A-Z0-9]{1,8})?"
+    r"|(?-i:[A-Z]{2,6})[-/](?:19|20)\d{2}[-/]\d{2,6}"
     r")"
     r"(?![A-Za-z0-9_/\-])",
     re.IGNORECASE,
@@ -438,14 +441,14 @@ UNLABELLED_EMAIL_RE = re.compile(
     r"(?![A-Za-z0-9._%+\-])"
 )
 
-# Horizontal whitespace only so multi-line digits never match across line boundaries.
+# Horizontal whitespace only; allows up to two OCR 'O'->'0' substitutions validated downstream.
 UNLABELLED_TZ_PHONE_RE = re.compile(
     r"(?<![\dA-Za-z])"
     r"(?:"
-    r"(?:\+|00)?255(?:[ \t.\-]*(?:\(0\))?[ \t.\-]*)?[67](?:[ \t.\-]?\d){8}"
-    r"|(?:\+|00)255[ \t.\-]*2[2-8](?:[ \t.\-]?\d){7}"
-    r"|(?:\(0[67]\d{1,2}\)|0[67]\d{1,2})(?:[ \t.\-]?\d){6,7}"
-    r"|0[67](?:[ \t.\-]?\d){8}"
+    r"(?:\+|[0O]{2})?255(?:[ \t.\-]*(?:\([0O]\))?[ \t.\-]*)?[67](?:[ \t.\-]?[\dO]){8}"
+    r"|(?:\+|[0O]{2})255[ \t.\-]*2[2-8](?:[ \t.\-]?[\dO]){7}"
+    r"|(?:\([0O][67][\dO]{1,2}\)|[0O][67][\dO]{1,2})(?:[ \t.\-]?[\dO]){6,7}"
+    r"|[0O][67](?:[ \t.\-]?[\dO]){8}"
     r")"
     r"(?![\dA-Za-z])"
 )
@@ -476,7 +479,10 @@ TITLED_PERSON_RE = re.compile(
 _TITLE_WORD = r"[A-Z](?:[a-z]+|['’][A-Z][a-z]+)(?:-[A-Z]?[a-z]+)*"
 TITLE_CASE_RUN_RE = re.compile(rf"\b{_TITLE_WORD}(?:[ \t]+{_TITLE_WORD}){{1,5}}\b")
 
-FACILITY_HINT_TERMS: frozenset[str] = frozenset(
+_UPPER_WORD = r"[A-Z]{3,}(?:-[A-Z]{2,})?"
+ALL_CAPS_RUN_RE = re.compile(rf"\b{_UPPER_WORD}(?:[ \t]+{_UPPER_WORD}){{1,3}}\b")
+
+FACILITY_NOUN_TERMS: frozenset[str] = frozenset(
     {
         "hospital",
         "hospitali",
@@ -489,9 +495,94 @@ FACILITY_HINT_TERMS: frozenset[str] = frozenset(
         "kituo",
         "referral",
         "rufaa",
+    }
+)
+
+FACILITY_HINT_TERMS: frozenset[str] = FACILITY_NOUN_TERMS | frozenset(
+    {
         "zonal",
         "regional",
         "mbeya",
+    }
+)
+
+ALL_CAPS_NON_NAME_WORDS: frozenset[str] = frozenset(
+    {
+        "the",
+        "and",
+        "for",
+        "with",
+        "from",
+        "after",
+        "before",
+        "not",
+        "none",
+        "nil",
+        "yes",
+        "unknown",
+        "test",
+        "fixture",
+        "synthetic",
+        "sample",
+        "department",
+        "ministry",
+        "section",
+        "unit",
+        "surveillance",
+        "confidential",
+        "medical",
+        "clinical",
+        "hours",
+        "days",
+        "total",
+        "count",
+        "status",
+        "notes",
+        "comment",
+        "comments",
+        "remarks",
+        "final",
+        "preliminary",
+        "routine",
+        "urgent",
+        "normal",
+        "abnormal",
+        "stain",
+        "smear",
+        "gram",
+        "rods",
+        "cocci",
+        "bacilli",
+        "microscopy",
+        "mixed",
+        "flora",
+        "heavy",
+        "scanty",
+        "moderate",
+        "isolated",
+        "detected",
+        "seen",
+        "present",
+        "absent",
+        "high",
+        "low",
+        "midstream",
+        "clean",
+        "catch",
+        "deep",
+        "aspirate",
+        "biopsy",
+        "abscess",
+        "patient",
+        "patients",
+        "mgonjwa",
+        "wagonjwa",
+        "hakuna",
+        "ndio",
+        "hapana",
+        "kwa",
+        "vya",
+        "mwa",
     }
 )
 

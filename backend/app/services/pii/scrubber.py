@@ -19,13 +19,15 @@ from app.services.pii.hashing import (
 )
 from app.services.pii.patterns import (
     ADDRESS_LABEL_RE,
+    ALL_CAPS_NON_NAME_WORDS,
+    ALL_CAPS_RUN_RE,
     ANCHORED_PERSON_LABEL_RE,
     CLINICAL_AND_FACILITY_ALLOWLIST,
     CLINICAL_CANONICAL_FIELDS,
-    CLINICAL_SEGMENT_START_RE,
     EMAIL_LABEL_RE,
     EXTRA_PII_HEADER_ALIASES,
     FACILITY_HINT_TERMS,
+    FACILITY_NOUN_TERMS,
     ID_NUMBER_LABEL_RE,
     LAB_NUMBER_LABEL_RE,
     NORMALIZED_BOUNDARY_LABELS,
@@ -40,6 +42,7 @@ from app.services.pii.patterns import (
     REDACTED_ID_TOKEN,
     REDACTED_PERSON_TOKEN,
     REDACTED_PHONE_TOKEN,
+    SPACE_LAB_NUMBER_LABEL_RE,
     STRICT_PERSON_LABEL_RE,
     TITLE_CASE_RUN_RE,
     TITLED_PERSON_RE,
@@ -197,8 +200,11 @@ def _replace_outside_protected(
 
 
 def _is_valid_tz_phone_match(candidate: str) -> bool:
-    digits = "".join(_DIGIT_ONLY_RE.findall(candidate))
-    if candidate.startswith("00255"):
+    if candidate.count("O") > 2:
+        return False
+    normalized = candidate.replace("O", "0")
+    digits = "".join(_DIGIT_ONLY_RE.findall(normalized))
+    if normalized.startswith("00255"):
         digits = digits[2:]
     if digits.startswith("255"):
         remainder = digits[3:]
@@ -210,6 +216,23 @@ def _is_valid_tz_phone_match(candidate: str) -> bool:
     return len(digits) == 10 and digits[0] == "0" and digits[1] in ("6", "7")
 
 
+def _hash_lab_value_or_list(cleaned: str, ctx: _ScrubContext) -> str:
+    if "," in cleaned:
+        parts = [part.strip(_OCR_TRAILING_NOISE_CHARS).strip() for part in cleaned.split(",")]
+        if (
+            len(parts) >= 2
+            and all(
+                part
+                and not _is_null_sentinel(part)
+                and any(ch.isalnum() for ch in part)
+                and not PROTECTED_TOKEN_RE.search(part)
+                for part in parts
+            )
+        ):
+            return ", ".join(ctx.hash_lab_value(part) for part in parts)
+    return ctx.hash_lab_value(cleaned)
+
+
 def _scrub_lab_numbers_in_text(text: str, ctx: _ScrubContext) -> str:
     def _replace_labelled_lab(match: re.Match[str]) -> str:
         raw_value = match.group("value")
@@ -218,10 +241,11 @@ def _scrub_lab_numbers_in_text(text: str, ctx: _ScrubContext) -> str:
             return match.group(0)
         if not any(ch.isalnum() for ch in cleaned):
             return match.group(0)
-        token = ctx.hash_lab_value(cleaned)
+        token = _hash_lab_value_or_list(cleaned, ctx)
         return f"{match.group('prefix')}{token}"
 
     text = _replace_outside_protected(text, LAB_NUMBER_LABEL_RE, _replace_labelled_lab)
+    text = _replace_outside_protected(text, SPACE_LAB_NUMBER_LABEL_RE, _replace_labelled_lab)
 
     def _replace_unlabelled_lab(match: re.Match[str]) -> str:
         raw_value = match.group(0)
@@ -252,6 +276,29 @@ def _scrub_known_lab_ids(text: str, ctx: _ScrubContext) -> str:
         return token
 
     return _replace_outside_protected(text, pattern, _replace_known)
+
+
+def _scrub_known_person_names(text: str, ctx: _ScrubContext) -> str:
+    if not ctx.known_person_names:
+        return text
+    ordered_names = sorted(ctx.known_person_names, key=len, reverse=True)
+    known_name_re = re.compile(
+        r"(?<!\w)(?:" + "|".join(re.escape(name) for name in ordered_names) + r")(?!\w)",
+        re.IGNORECASE,
+    )
+
+    def _replace_known_name(_match: re.Match[str]) -> str:
+        ctx.redaction_counts["person"] += 1
+        return REDACTED_PERSON_TOKEN
+
+    return _replace_outside_protected(text, known_name_re, _replace_known_name)
+
+
+def _resweep_known_pii(text: str, ctx: _ScrubContext) -> str:
+    if not text or PROTECTED_TOKEN_RE.fullmatch(text.strip()):
+        return text
+    updated = _scrub_known_lab_ids(text, ctx)
+    return _scrub_known_person_names(updated, ctx)
 
 
 def _scrub_labelled_pii_in_text(text: str, ctx: _ScrubContext) -> str:
@@ -325,19 +372,7 @@ def _scrub_unlabelled_patterns_in_text(
     text = _replace_outside_protected(text, UNLABELLED_NHIF_RE, _replace_id)
     text = _replace_outside_protected(text, UNLABELLED_TZ_PHONE_RE, _replace_phone)
     text = _replace_outside_protected(text, UNLABELLED_PO_BOX_RE, _replace_address)
-
-    if ctx.known_person_names:
-        ordered_names = sorted(ctx.known_person_names, key=len, reverse=True)
-        known_name_re = re.compile(
-            r"(?<!\w)(?:" + "|".join(re.escape(name) for name in ordered_names) + r")(?!\w)",
-            re.IGNORECASE,
-        )
-
-        def _replace_known_name(_match: re.Match[str]) -> str:
-            ctx.redaction_counts["person"] += 1
-            return REDACTED_PERSON_TOKEN
-
-        text = _replace_outside_protected(text, known_name_re, _replace_known_name)
+    text = _scrub_known_person_names(text, ctx)
 
     def _replace_titled_name(match: re.Match[str]) -> str:
         tokens = match.group(0).split()
@@ -366,14 +401,18 @@ def _scrub_unlabelled_title_case_names(text: str, ctx: _ScrubContext) -> str:
     scrubbed_lines: list[str] = []
     for line in text.splitlines():
         segments = line.split("|")
-        scrubbed_segments: list[str] = []
-        for segment in segments:
-            if CLINICAL_SEGMENT_START_RE.match(segment):
-                scrubbed_segments.append(segment)
-                continue
-            scrubbed_segments.append(_scrub_title_case_runs_in_segment(segment, ctx))
+        scrubbed_segments = [
+            _scrub_title_case_runs_in_segment(segment, ctx) for segment in segments
+        ]
         scrubbed_lines.append("|".join(scrubbed_segments))
     return "\n".join(scrubbed_lines)
+
+
+def _is_label_position(segment: str, end_pos: int, matched_text: str) -> bool:
+    remainder = segment[end_pos:].lstrip()
+    if remainder.startswith((":", "=", "[")) or _LABEL_PUNCT_BEFORE_TOKEN_RE.match(remainder):
+        return True
+    return " ".join(matched_text.lower().split()) in NORMALIZED_BOUNDARY_LABELS
 
 
 def _scrub_title_case_runs_in_segment(segment: str, ctx: _ScrubContext) -> str:
@@ -382,34 +421,53 @@ def _scrub_title_case_runs_in_segment(segment: str, ctx: _ScrubContext) -> str:
     def _replace_run(match: re.Match[str]) -> str:
         if _overlaps_protected(match.start(), match.end(), protected):
             return match.group(0)
-        remainder = segment[match.end() :].lstrip()
-        if remainder.startswith((":", "=", "[")) or _LABEL_PUNCT_BEFORE_TOKEN_RE.match(remainder):
-            return match.group(0)
-        if " ".join(match.group(0).lower().split()) in NORMALIZED_BOUNDARY_LABELS:
+        if _is_label_position(segment, match.end(), match.group(0)):
             return match.group(0)
 
         words = match.group(0).split()
         rebuilt: list[str] = []
         current_name_words: list[str] = []
 
-        def _flush_name_words() -> None:
-            if 2 <= len(current_name_words) <= 4:
+        def _flush_name_words(*, before_facility_noun: bool = False) -> None:
+            if not before_facility_noun and 2 <= len(current_name_words) <= 4:
                 ctx.redaction_counts["person"] += 1
                 rebuilt.append(REDACTED_PERSON_TOKEN)
             else:
                 rebuilt.extend(current_name_words)
             current_name_words.clear()
 
-        for word in words:
+        for index, word in enumerate(words):
             if _is_allowlisted_word(word):
-                _flush_name_words()
+                norm = _normalize_word(word)
+                next_norm = _normalize_word(words[index + 1]) if index + 1 < len(words) else ""
+                is_facility_boundary = norm in FACILITY_NOUN_TERMS or (
+                    norm == "health" and next_norm in FACILITY_NOUN_TERMS
+                )
+                _flush_name_words(before_facility_noun=is_facility_boundary)
                 rebuilt.append(word)
             else:
                 current_name_words.append(word)
         _flush_name_words()
         return " ".join(rebuilt)
 
-    return TITLE_CASE_RUN_RE.sub(_replace_run, segment)
+    after_title = TITLE_CASE_RUN_RE.sub(_replace_run, segment)
+
+    protected_caps = _protected_spans(after_title)
+
+    def _replace_all_caps(match: re.Match[str]) -> str:
+        if _overlaps_protected(match.start(), match.end(), protected_caps):
+            return match.group(0)
+        if _is_label_position(after_title, match.end(), match.group(0)):
+            return match.group(0)
+        words = match.group(0).split()
+        for word in words:
+            norm = _normalize_word(word)
+            if _is_allowlisted_word(word) or norm in ALL_CAPS_NON_NAME_WORDS:
+                return match.group(0)
+        ctx.redaction_counts["person"] += 1
+        return REDACTED_PERSON_TOKEN
+
+    return ALL_CAPS_RUN_RE.sub(_replace_all_caps, after_title)
 
 
 def _scrub_free_text_segment(
@@ -448,7 +506,7 @@ def _scrub_structured_rows(rows: list[ParsedRow], ctx: _ScrubContext) -> list[Pa
                 elif LAB_HASH_TOKEN_RE.fullmatch(cleaned):
                     target[header] = cleaned
                 else:
-                    target[header] = ctx.hash_lab_value(cleaned)
+                    target[header] = _hash_lab_value_or_list(cleaned, ctx)
 
     for row, resolved_headers, target in zip(rows, resolved_per_row, working_fields, strict=True):
         for header, value in row.fields.items():
@@ -465,8 +523,11 @@ def _scrub_structured_rows(rows: list[ParsedRow], ctx: _ScrubContext) -> list[Pa
                 else:
                     target[header] = ctx.record_redaction(category, cleaned)
 
+    # Scrub unrecognized column headers once (handles headerless tables where row 0 holds PII).
+    scrubbed_header_cache: dict[tuple[str, bool], str] = {}
     scrubbed_rows: list[ParsedRow] = []
     for row, resolved_headers, target in zip(rows, resolved_per_row, working_fields, strict=True):
+        is_headerless_row = not any(resolved_headers.values())
         for header, value in row.fields.items():
             if header in target:
                 continue
@@ -481,10 +542,29 @@ def _scrub_structured_rows(rows: list[ParsedRow], ctx: _ScrubContext) -> list[Pa
                 enable_name_heuristics=not is_clinical_column,
             )
 
-        ordered_fields = {header: target[header] for header in row.fields}
+        ordered_fields: dict[str, str] = {}
         scrubbed_canonical: dict[str, str] = {}
-        for header, value in ordered_fields.items():
+        for header in row.fields:
             canonical = resolved_headers[header]
+            if canonical is not None:
+                display_header = header
+            else:
+                cache_key = (header, is_headerless_row)
+                if cache_key not in scrubbed_header_cache:
+                    scrubbed_header_cache[cache_key] = _scrub_free_text_segment(
+                        header,
+                        ctx,
+                        enable_name_heuristics=is_headerless_row,
+                    )
+                display_header = scrubbed_header_cache[cache_key]
+
+            resolved_key = display_header
+            suffix = 2
+            while resolved_key in ordered_fields:
+                resolved_key = f"{display_header} ({suffix})"
+                suffix += 1
+            value = target[header]
+            ordered_fields[resolved_key] = value
             if canonical and value and canonical not in scrubbed_canonical:
                 scrubbed_canonical[canonical] = value
 
@@ -507,6 +587,7 @@ def _render_scrubbed_structured_document(
     document: ParsedDocument,
     scrubbed_paragraphs: list[str],
     scrubbed_rows: list[ParsedRow],
+    ctx: _ScrubContext,
 ) -> str:
     if document.parser_used == "docx":
         blocks: list[str] = []
@@ -517,13 +598,22 @@ def _render_scrubbed_structured_document(
             blocks.append(_format_docx_row(scrubbed_rows[row_cursor]))
             row_cursor += 1
 
-        for raw_paragraph, clean_paragraph in zip(
-            document.paragraphs, scrubbed_paragraphs, strict=True
+        for para_index, (raw_paragraph, clean_paragraph) in enumerate(
+            zip(document.paragraphs, scrubbed_paragraphs, strict=True)
         ):
             blocks.append(clean_paragraph)
-            while row_cursor < total_rows and scrubbed_rows[row_cursor].source == raw_paragraph:
-                blocks.append(_format_docx_row(scrubbed_rows[row_cursor]))
-                row_cursor += 1
+            run_end = row_cursor
+            while run_end < total_rows and scrubbed_rows[run_end].source == raw_paragraph:
+                run_end += 1
+            run_len = run_end - row_cursor
+            if run_len > 0:
+                later_same = sum(
+                    1 for later in document.paragraphs[para_index + 1 :] if later == raw_paragraph
+                )
+                take = run_len if later_same == 0 else max(1, run_len // (later_same + 1))
+                for _ in range(take):
+                    blocks.append(_format_docx_row(scrubbed_rows[row_cursor]))
+                    row_cursor += 1
 
         while row_cursor < total_rows:
             blocks.append(_format_docx_row(scrubbed_rows[row_cursor]))
@@ -543,14 +633,17 @@ def _render_scrubbed_structured_document(
 
         include_sheet_headers = len(sheet_order) > 1
         blocks = []
-        if scrubbed_paragraphs and not include_sheet_headers:
-            blocks.extend(scrubbed_paragraphs)
-        for index, sheet_name in enumerate(sheet_order):
+        if scrubbed_paragraphs:
+            blocks.append("\n".join(scrubbed_paragraphs))
+        for sheet_name in sheet_order:
             lines: list[str] = []
             if include_sheet_headers and sheet_name:
-                lines.append(f"[Sheet: {sheet_name}]")
-            if index == 0 and include_sheet_headers and scrubbed_paragraphs:
-                lines.extend(scrubbed_paragraphs)
+                clean_sheet = _scrub_free_text_segment(
+                    sheet_name,
+                    ctx,
+                    enable_name_heuristics=True,
+                )
+                lines.append(f"[Sheet: {clean_sheet}]")
             lines.extend(format_row_as_text(row) for row in rows_by_sheet[sheet_name])
             if lines:
                 blocks.append("\n".join(lines))
@@ -647,30 +740,34 @@ def scrub_document(
 
     if document.rows:
         scrubbed_rows = _scrub_structured_rows(document.rows, ctx)
-        prior_lab_count = len(ctx.known_lab_hashes)
-        prior_name_count = len(ctx.known_person_names)
         scrubbed_paragraphs = [
             _scrub_free_text_segment(paragraph, ctx, enable_name_heuristics=True)
             for paragraph in document.paragraphs
         ]
-        if (
-            len(ctx.known_lab_hashes) > prior_lab_count
-            or len(ctx.known_person_names) > prior_name_count
-        ):
+        if ctx.known_lab_hashes or ctx.known_person_names:
             for row in scrubbed_rows:
-                for header, value in list(row.fields.items()):
-                    if not value or PROTECTED_TOKEN_RE.fullmatch(value.strip()):
-                        continue
-                    updated = _scrub_unlabelled_patterns_in_text(
-                        _scrub_known_lab_ids(value, ctx),
-                        ctx,
-                        enable_name_heuristics=False,
+                updated_fields: dict[str, str] = {}
+                for header, value in row.fields.items():
+                    clean_header = (
+                        header
+                        if _resolve_pii_canonical_field(header) is not None
+                        else _resweep_known_pii(header, ctx)
                     )
-                    row.fields[header] = updated
+                    resolved_key = clean_header
+                    suffix = 2
+                    while resolved_key in updated_fields:
+                        resolved_key = f"{clean_header} ({suffix})"
+                        suffix += 1
+                    updated_fields[resolved_key] = _resweep_known_pii(value, ctx)
+                row.fields = updated_fields
+            scrubbed_paragraphs = [
+                _resweep_known_pii(paragraph, ctx) for paragraph in scrubbed_paragraphs
+            ]
         scrubbed_text = _render_scrubbed_structured_document(
             document,
             scrubbed_paragraphs,
             scrubbed_rows,
+            ctx,
         )
     else:
         scrubbed_text = _scrub_free_text_segment(

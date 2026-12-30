@@ -1,14 +1,26 @@
 import csv
 import hashlib
+import io
 import json
 import socket
+from datetime import date
 from pathlib import Path
 
 import pytest
+from docx import Document
+from openpyxl import Workbook
 
 from app.core.config import get_settings
 from app.services.llm.guard import TextOnlyPayloadError, assert_text_only_payload
-from app.services.parsing import ParsedDocument, ParsedRow, parse_document
+from app.services.parsing import (
+    ParsedDocument,
+    ParsedRow,
+    parse_csv,
+    parse_document,
+    parse_docx,
+    parse_xls,
+    parse_xlsx,
+)
 from app.services.pii import (
     DEFAULT_PLACEHOLDER_PII_SALT,
     LAB_HASH_TOKEN_RE,
@@ -24,6 +36,7 @@ from app.services.pii import (
     scrub_document,
     scrub_text,
 )
+from tests.test_parsers import _build_synthetic_biff8_xls
 
 TEST_SALT = "synthetic-pii-test-salt-2026"
 
@@ -595,4 +608,234 @@ def test_multi_sheet_xlsx_and_paragraph_to_row_cross_reference_scrubbing() -> No
     assert "Klebsiella pneumoniae" in scrubbed
     assert result.scrub_report["page_count"] == 2
     assert result.scrub_report["row_count"] == 2
+
+
+def test_delimited_labels_prose_safety_ocr_o_phones_slash_lab_ids_and_all_caps() -> None:
+    text = "\n".join(
+        [
+            "Patient Name: CHAUSIKU (Phone: 0712345678)",
+            "Patient Name: Asha (Lab No: SYN-UYO-2026-101)",
+            "Patient Name: Asha (SYN-UYO-2026-101)",
+            "Patient Name: Asha / Tel: 0712345678",
+            "Address: Plot 14 Sokomatola (Tel: 0712345678)",
+            "Patient Name is required on every report",
+            "Lab ID is missing from this batch",
+            "Specimen ID format is invalid",
+            "Lab No SYN-UYO-2026-101 | Specimen: Urine",
+            "Lab No: SYN-UYO-2026-101, SYN-UYO-2026-102",
+            "Ref MRRH/2026/0451 Urine Escherichia coli",
+            "Call +255 712 345 67O or O755-123-456",
+            "JUMA HASSAN | Urine | Escherichia coli | R",
+            "Facility: Uyole Health Centre, Juma Hassan",
+            "Date: 2026-12-10  Asha Bakari  Urine  Escherichia coli",
+            "Specimen: Urine (Baraka Mwakasege)",
+            "Juma Hassan Uyole Health Centre",
+            "Facility: Mbalizi Mission Hospital",
+            "Facility: Mbalizi Health Centre",
+            "FOMU YA MATOKEO YA MAABARA (AMR)",
+            "SYNTHETIC TEST FIXTURE - ZERO REAL PATIENT DATA",
+            "NO GROWTH AFTER 48 HOURS",
+            "MBALIZI MISSION HOSPITAL",
+        ]
+    )
+
+    result = scrub_text(text, salt=TEST_SALT)
+    scrubbed = result.scrubbed_text
+
+    for leaked in (
+        "CHAUSIKU",
+        "Asha",
+        "0712345678",
+        "SYN-UYO-2026-101",
+        "SYN-UYO-2026-102",
+        "Plot 14 Sokomatola",
+        "MRRH/2026/0451",
+        "+255 712 345 67O",
+        "O755-123-456",
+        "JUMA HASSAN",
+        "Juma Hassan",
+        "Asha Bakari",
+        "Baraka Mwakasege",
+    ):
+        assert leaked not in scrubbed
+
+    hash_101 = format_lab_hash_token("SYN-UYO-2026-101", TEST_SALT)
+    hash_102 = format_lab_hash_token("SYN-UYO-2026-102", TEST_SALT)
+    hash_mrrh = format_lab_hash_token("MRRH/2026/0451", TEST_SALT)
+
+    assert f"Patient Name: {REDACTED_PERSON_TOKEN} (Phone: {REDACTED_PHONE_TOKEN})" in scrubbed
+    assert f"Patient Name: {REDACTED_PERSON_TOKEN} (Lab No: {hash_101})" in scrubbed
+    assert f"Patient Name: {REDACTED_PERSON_TOKEN} ({hash_101})" in scrubbed
+    assert f"Patient Name: {REDACTED_PERSON_TOKEN} / Tel: {REDACTED_PHONE_TOKEN}" in scrubbed
+    assert f"Address: {REDACTED_ADDRESS_TOKEN} (Tel: {REDACTED_PHONE_TOKEN})" in scrubbed
+    assert f"Lab No: {hash_101}, {hash_102}" in scrubbed
+    assert hash_mrrh in scrubbed
+    assert f"{REDACTED_PERSON_TOKEN} Uyole Health Centre" in scrubbed
+
+    for preserved in (
+        "Patient Name is required on every report",
+        "Lab ID is missing from this batch",
+        "Specimen ID format is invalid",
+        "Facility: Mbalizi Mission Hospital",
+        "Facility: Mbalizi Health Centre",
+        "FOMU YA MATOKEO YA MAABARA (AMR)",
+        "SYNTHETIC TEST FIXTURE - ZERO REAL PATIENT DATA",
+        "NO GROWTH AFTER 48 HOURS",
+        "MBALIZI MISSION HOSPITAL",
+    ):
+        assert preserved in scrubbed
+
+
+def test_structured_headers_sheet_names_xls_docx_duplicates_and_cross_refs() -> None:
+    headerless_csv = (
+        "Mbeya Zonal Referral Hospital,Juma Hassan,+255712345678,SYN-MZRH-2026-001,"
+        "Urine,Escherichia coli,Ciprofloxacin,R,2026-12-08\n"
+        "Uyole Health Centre,Asha Bakari,0755123456,SYN-UYO-2026-002,"
+        "Blood,Klebsiella pneumoniae,Ceftriaxone,S,2026-12-09\n"
+    ).encode("utf-8")
+    csv_res = scrub_document(parse_csv(headerless_csv), salt=TEST_SALT)
+    for secret in (
+        "Juma Hassan",
+        "+255712345678",
+        "SYN-MZRH-2026-001",
+        "Asha Bakari",
+        "0755123456",
+        "SYN-UYO-2026-002",
+    ):
+        assert secret not in csv_res.scrubbed_text
+    assert format_lab_hash_token("SYN-MZRH-2026-001", TEST_SALT) in csv_res.scrubbed_text
+    assert format_lab_hash_token("SYN-UYO-2026-002", TEST_SALT) in csv_res.scrubbed_text
+    assert "Escherichia coli" in csv_res.scrubbed_text
+    assert "Klebsiella pneumoniae" in csv_res.scrubbed_text
+
+    dup_csv = (
+        "Facility,Patient Name,Patient Name,Phone,Phone,Lab No,Lab No,"
+        "Collection Site,Organism,Result\n"
+        "Uyole Health Centre,Juma Hassan,Asha Bakari,+255712345678,0755123456,"
+        "SYN-UYO-2026-101,SYN-UYO-2026-102,Outpatient Clinic,Escherichia coli,R\n"
+    ).encode("utf-8")
+    dup_res = scrub_document(parse_csv(dup_csv), salt=TEST_SALT)
+    assert "Juma Hassan" not in dup_res.scrubbed_text
+    assert "Asha Bakari" not in dup_res.scrubbed_text
+    assert "+255712345678" not in dup_res.scrubbed_text
+    assert "0755123456" not in dup_res.scrubbed_text
+    assert "Collection Site: Outpatient Clinic" in dup_res.scrubbed_text
+    assert dup_res.redaction_counts["person"] == 2
+    assert dup_res.redaction_counts["phone"] == 2
+    assert dup_res.redaction_counts["lab_number"] == 2
+
+    wb = Workbook()
+    ws1 = wb.active
+    ws1.title = "Juma Hassan"
+    ws1.append(["Facility", "Lab No", "Organism", "Result"])
+    ws1.append(["Uyole Health Centre", "SYN-UYO-2026-101", "Escherichia coli", "R"])
+    ws2 = wb.create_sheet("SYN-RUA-2026-202")
+    ws2.append(["Facility", "Lab No", "Organism", "Result"])
+    ws2.append(["Ruanda Health Centre", "SYN-RUA-2026-202", "Klebsiella pneumoniae", "S"])
+    xlsx_buf = io.BytesIO()
+    wb.save(xlsx_buf)
+    xlsx_res = scrub_document(parse_xlsx(xlsx_buf.getvalue()), salt=TEST_SALT)
+    assert "Juma Hassan" not in xlsx_res.scrubbed_text
+    assert "SYN-RUA-2026-202" not in xlsx_res.scrubbed_text
+    assert f"[Sheet: {REDACTED_PERSON_TOKEN}]" in xlsx_res.scrubbed_text
+    assert (
+        f"[Sheet: {format_lab_hash_token('SYN-RUA-2026-202', TEST_SALT)}]"
+        in xlsx_res.scrubbed_text
+    )
+
+    xls_bytes = _build_synthetic_biff8_xls(
+        [
+            (
+                "AMR_Week",
+                [
+                    ["Kituo", "Jina la Mgonjwa", "Simu", "Namba ya Maabara", "Bakteria", "Tarehe"],
+                    [
+                        "Kituo cha Afya Uyole",
+                        "Neema Mwakasege",
+                        "+255712345678",
+                        "SYN-UYO-2026-333",
+                        "Escherichia coli",
+                        date(2026, 12, 14),
+                    ],
+                ],
+            )
+        ]
+    )
+    xls_res = scrub_document(parse_xls(xls_bytes), salt=TEST_SALT)
+    assert xls_res.scrub_report["parser_used"] == "xls"
+    assert "Neema Mwakasege" not in xls_res.scrubbed_text
+    assert "+255712345678" not in xls_res.scrubbed_text
+    assert "SYN-UYO-2026-333" not in xls_res.scrubbed_text
+    assert format_lab_hash_token("SYN-UYO-2026-333", TEST_SALT) in xls_res.scrubbed_text
+    assert "Kituo cha Afya Uyole" in xls_res.scrubbed_text
+    assert "Escherichia coli" in xls_res.scrubbed_text
+    assert "2026-12-14" in xls_res.scrubbed_text
+
+    docx_doc = Document()
+    docx_doc.add_paragraph("Culture Slip")
+    t1 = docx_doc.add_table(rows=3, cols=2)
+    t1.cell(0, 0).text, t1.cell(0, 1).text = "Patient Name", "Juma Hassan"
+    t1.cell(1, 0).text, t1.cell(1, 1).text = "Lab No", "SYN-UYO-2026-101"
+    t1.cell(2, 0).text, t1.cell(2, 1).text = "Organism", "Escherichia coli"
+    docx_doc.add_paragraph("Culture Slip")
+    t2 = docx_doc.add_table(rows=3, cols=2)
+    t2.cell(0, 0).text, t2.cell(0, 1).text = "Patient Name", "Asha Bakari"
+    t2.cell(1, 0).text, t2.cell(1, 1).text = "Lab No", "SYN-UYO-2026-102"
+    t2.cell(2, 0).text, t2.cell(2, 1).text = "Organism", "Klebsiella pneumoniae"
+    docx_doc.add_paragraph("Weekly Summary Table")
+    t3 = docx_doc.add_table(rows=2, cols=4)
+    for col_idx, col_name in enumerate(["Facility", "Patient Name", "Lab No", "Organism"]):
+        t3.cell(0, col_idx).text = col_name
+    for col_idx, val in enumerate(
+        ["Igawilo Health Centre", "Salome Mwambene", "SYN-IGA-2026-409", "Proteus mirabilis"]
+    ):
+        t3.cell(1, col_idx).text = val
+    docx_doc.add_paragraph("Footer note: Patient Name: Baraka")
+    docx_buf = io.BytesIO()
+    docx_doc.save(docx_buf)
+
+    docx_res = scrub_document(parse_docx(docx_buf.getvalue()), salt=TEST_SALT)
+    for secret in (
+        "Juma Hassan",
+        "Asha Bakari",
+        "Salome Mwambene",
+        "Baraka",
+        "SYN-UYO-2026-101",
+        "SYN-UYO-2026-102",
+        "SYN-IGA-2026-409",
+    ):
+        assert secret not in docx_res.scrubbed_text
+    assert (
+        docx_res.scrubbed_text.index("Escherichia coli")
+        < docx_res.scrubbed_text.rindex("Culture Slip")
+        < docx_res.scrubbed_text.index("Klebsiella pneumoniae")
+    )
+    assert "Proteus mirabilis" in docx_res.scrubbed_text
+
+    cross_doc = ParsedDocument(
+        parser_used="csv",
+        text="",
+        paragraphs=[
+            "Summary for Chausiku regarding CUSTOM-9988",
+            "Patient Name: Chausiku | Lab No: CUSTOM-9988",
+        ],
+        rows=[
+            ParsedRow(
+                fields={"Facility": "Uyole Health Centre", "Notes": "See CUSTOM-777 for Baraka"}
+            ),
+            ParsedRow(
+                fields={
+                    "Facility": "Uyole Health Centre",
+                    "Notes": "Lab No: CUSTOM-777 | Patient Name: Baraka",
+                }
+            ),
+        ],
+        page_count=1,
+        row_count=2,
+    )
+    cross_res = scrub_document(cross_doc, salt=TEST_SALT)
+    for secret in ("Chausiku", "CUSTOM-9988", "CUSTOM-777", "Baraka"):
+        assert secret not in cross_res.scrubbed_text
+    assert cross_res.scrubbed_text.count(format_lab_hash_token("CUSTOM-9988", TEST_SALT)) == 2
+    assert cross_res.scrubbed_text.count(format_lab_hash_token("CUSTOM-777", TEST_SALT)) == 2
 
