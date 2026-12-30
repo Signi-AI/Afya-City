@@ -745,6 +745,7 @@ def test_parse_sw_scanned_pdf_fixture_detects_ocr_requirement_and_supports_callb
         raw_bytes,
         filename="sw_scanned_report.pdf",
         content_type="application/pdf",
+        enable_ocr=False,
     )
 
     assert parsed_without_ocr.parser_used == "pdf_ocr"
@@ -753,6 +754,16 @@ def test_parse_sw_scanned_pdf_fixture_detects_ocr_requirement_and_supports_callb
     assert parsed_without_ocr.pages_needing_ocr == [0]
     assert parsed_without_ocr.ocr_used is False
     assert parsed_without_ocr.text == ""
+
+    parsed_default_ocr = parse_document(
+        raw_bytes,
+        filename="sw_scanned_report.pdf",
+        content_type="application/pdf",
+    )
+    assert parsed_default_ocr.parser_used == "pdf_ocr"
+    assert parsed_default_ocr.ocr_used is True
+    assert parsed_default_ocr.ocr_engine == "tesseract_eng_swa"
+    assert "Proteus mirabilis" in parsed_default_ocr.text
 
     def fake_ocr(_pdf_bytes: bytes, page_indices: list[int]) -> dict[int, str]:
         assert page_indices == [0]
@@ -832,8 +843,19 @@ def test_parse_document_dispatches_by_mime_and_flags_images_or_unsupported_forma
     assert parsed_trimmed.row_count == 4
 
     png_bytes = (REPORTS_DIR / "en_scanned_slip.png").read_bytes()
+    parsed_png = parse_document(png_bytes, filename="en_scanned_slip.png", content_type="image/png")
+    assert parsed_png.parser_used == "image_ocr"
+    assert parsed_png.ocr_used is True
+    assert parsed_png.ocr_engine == "tesseract_eng_swa"
+    assert "Staphylococcus aureus" in parsed_png.text
+
     with pytest.raises(DocumentParseError) as ocr_exc:
-        parse_document(png_bytes, filename="en_scanned_slip.png", content_type="image/png")
+        parse_document(
+            png_bytes,
+            filename="en_scanned_slip.png",
+            content_type="image/png",
+            enable_ocr=False,
+        )
     assert ocr_exc.value.error_code == "ocr_required"
 
     with pytest.raises(DocumentParseError) as unsupported_exc:
