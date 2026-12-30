@@ -48,6 +48,39 @@ class UploadCompleteRequest(BaseModel):
     file_sha256: str = Field(min_length=1, max_length=128)
 
 
+class ScrubRedactionCounts(BaseModel):
+    person: int = 0
+    phone: int = 0
+    lab_number: int = 0
+    email: int = 0
+    id_number: int = 0
+    address: int = 0
+
+
+class ScrubSummaryResponse(BaseModel):
+    parser_used: str | None = None
+    ocr_used: bool = False
+    total_redactions: int = 0
+    error_code: str | None = None
+
+
+class ScrubReportResponse(BaseModel):
+    schema_version: str = "1.0"
+    parser_used: str | None = None
+    ocr_used: bool = False
+    ocr_engine: str | None = None
+    page_count: int = 0
+    row_count: int = 0
+    char_count: int = 0
+    redaction_counts: ScrubRedactionCounts = Field(default_factory=ScrubRedactionCounts)
+    total_redactions: int = 0
+    lab_hashes_generated: int = 0
+    duration_ms: int = 0
+    completed_at: str | None = None
+    error_code: str | None = None
+    error_message: str | None = None
+
+
 class UploadBatchResponse(BaseModel):
     id: uuid.UUID
     facility_id: uuid.UUID
@@ -62,7 +95,12 @@ class UploadBatchResponse(BaseModel):
     upload_state: UploadState
     status: BatchStatus
     reporting_week_start: date | None = None
+    scrub_summary: ScrubSummaryResponse | None = None
     created_at: datetime
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class UploadBatchDetailResponse(UploadBatchResponse):
+    scrub_report_json: ScrubReportResponse | None = None

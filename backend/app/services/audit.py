@@ -30,6 +30,9 @@ AUDIT_ACTION_BACKUP_APPROVER_REMOVED = "facility.backup_approver_removed"
 AUDIT_ACTION_UPLOAD_INIT = "upload.init"
 AUDIT_ACTION_UPLOAD_COMPLETED = "upload.completed"
 AUDIT_ACTION_UPLOAD_ABORTED = "upload.aborted"
+AUDIT_ACTION_BATCH_SCRUBBED = "batch.scrubbed"
+AUDIT_ACTION_BATCH_PARSE_FAILED = "batch.parse_failed"
+AUDIT_ACTION_BATCH_REPROCESS_REQUESTED = "batch.reprocess_requested"
 
 AUDIT_SORT_COLUMNS = {
     "created_at": AuditLog.created_at,
@@ -51,6 +54,8 @@ _FORBIDDEN_KEY_FRAGMENTS = (
     "patient_name",
     "phone",
     "lab_number",
+    "scrubbed_text",
+    "raw_text",
 )
 _EXACT_FORBIDDEN_KEYS = frozenset({"code"})
 _JWT_PATTERN = re.compile(r"^eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$")

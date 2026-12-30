@@ -29,6 +29,10 @@ from app.models.ingestion import UploadBatch, UploadChunk
 from app.schemas.pagination import PaginatedResponse, PaginationParams, compute_total_pages
 from app.schemas.uploads import (
     BatchStatus,
+    ScrubRedactionCounts,
+    ScrubReportResponse,
+    ScrubSummaryResponse,
+    UploadBatchDetailResponse,
     UploadBatchResponse,
     UploadChunkResponse,
     UploadCompleteRequest,
@@ -37,6 +41,7 @@ from app.schemas.uploads import (
     UploadState,
 )
 from app.services.audit import (
+    AUDIT_ACTION_BATCH_REPROCESS_REQUESTED,
     AUDIT_ACTION_UPLOAD_ABORTED,
     AUDIT_ACTION_UPLOAD_COMPLETED,
     AUDIT_ACTION_UPLOAD_INIT,
@@ -135,6 +140,68 @@ def _get_batch_for_write(
     return batch
 
 
+def _as_optional_str(value: Any) -> str | None:
+    if isinstance(value, str) and value:
+        return value
+    return None
+
+
+def _as_int(value: Any, default: int = 0) -> int:
+    if isinstance(value, bool):
+        return default
+    if isinstance(value, int):
+        return value
+    return default
+
+
+def _build_scrub_summary(raw_report: dict[str, Any] | None) -> ScrubSummaryResponse | None:
+    if not isinstance(raw_report, dict) or not raw_report:
+        return None
+    return ScrubSummaryResponse(
+        parser_used=_as_optional_str(raw_report.get("parser_used")),
+        ocr_used=bool(raw_report.get("ocr_used", False)),
+        total_redactions=_as_int(raw_report.get("total_redactions"), 0),
+        error_code=_as_optional_str(raw_report.get("error_code")),
+    )
+
+
+def _build_scrub_report(raw_report: dict[str, Any] | None) -> ScrubReportResponse | None:
+    if not isinstance(raw_report, dict) or not raw_report:
+        return None
+    raw_counts = raw_report.get("redaction_counts")
+    counts_dict = raw_counts if isinstance(raw_counts, dict) else {}
+    redaction_counts = ScrubRedactionCounts(
+        person=_as_int(counts_dict.get("person"), 0),
+        phone=_as_int(counts_dict.get("phone"), 0),
+        lab_number=_as_int(counts_dict.get("lab_number"), 0),
+        email=_as_int(counts_dict.get("email"), 0),
+        id_number=_as_int(counts_dict.get("id_number"), 0),
+        address=_as_int(counts_dict.get("address"), 0),
+    )
+    return ScrubReportResponse(
+        schema_version=_as_optional_str(raw_report.get("schema_version")) or "1.0",
+        parser_used=_as_optional_str(raw_report.get("parser_used")),
+        ocr_used=bool(raw_report.get("ocr_used", False)),
+        ocr_engine=_as_optional_str(raw_report.get("ocr_engine")),
+        page_count=_as_int(raw_report.get("page_count"), 0),
+        row_count=_as_int(raw_report.get("row_count"), 0),
+        char_count=_as_int(raw_report.get("char_count"), 0),
+        redaction_counts=redaction_counts,
+        total_redactions=_as_int(raw_report.get("total_redactions"), 0),
+        lab_hashes_generated=_as_int(raw_report.get("lab_hashes_generated"), 0),
+        duration_ms=_as_int(raw_report.get("duration_ms"), 0),
+        completed_at=_as_optional_str(raw_report.get("completed_at")),
+        error_code=_as_optional_str(raw_report.get("error_code")),
+        error_message=_as_optional_str(raw_report.get("error_message")),
+    )
+
+
+def _count_received_chunks(db: Session, batch_id: uuid.UUID) -> int:
+    return int(
+        db.scalar(select(func.count(UploadChunk.id)).where(UploadChunk.batch_id == batch_id)) or 0
+    )
+
+
 def _build_batch_response(batch: UploadBatch, received_chunks: int) -> UploadBatchResponse:
     return UploadBatchResponse(
         id=batch.id,
@@ -150,6 +217,31 @@ def _build_batch_response(batch: UploadBatch, received_chunks: int) -> UploadBat
         upload_state=batch.upload_state,  # type: ignore[arg-type]
         status=batch.status,  # type: ignore[arg-type]
         reporting_week_start=batch.reporting_week_start,
+        scrub_summary=_build_scrub_summary(batch.scrub_report_json),
+        created_at=batch.created_at,
+        updated_at=batch.updated_at,
+    )
+
+
+def _build_batch_detail_response(
+    batch: UploadBatch, received_chunks: int
+) -> UploadBatchDetailResponse:
+    return UploadBatchDetailResponse(
+        id=batch.id,
+        facility_id=batch.facility_id,
+        uploaded_by_user_id=batch.uploaded_by_user_id,
+        report_type=batch.report_type,
+        original_filename=batch.original_filename,
+        content_type=batch.content_type,
+        file_size_bytes=batch.file_size_bytes,
+        file_sha256=batch.file_sha256,
+        total_chunks=batch.total_chunks,
+        received_chunks=received_chunks,
+        upload_state=batch.upload_state,  # type: ignore[arg-type]
+        status=batch.status,  # type: ignore[arg-type]
+        reporting_week_start=batch.reporting_week_start,
+        scrub_summary=_build_scrub_summary(batch.scrub_report_json),
+        scrub_report_json=_build_scrub_report(batch.scrub_report_json),
         created_at=batch.created_at,
         updated_at=batch.updated_at,
     )
@@ -695,3 +787,89 @@ def list_upload_batches(
         limit=pagination.limit,
         counts=counts,
     )
+
+
+def get_upload_batch_detail(
+    db: Session,
+    batch_id: uuid.UUID,
+    *,
+    current_user: User,
+) -> UploadBatchDetailResponse:
+    batch = db.scalar(select(UploadBatch).where(UploadBatch.id == batch_id))
+    if batch is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Upload batch not found.")
+
+    ensure_facility_access(
+        current_user,
+        batch.facility_id,
+        db=db,
+        allow_backup_approver=(current_user.role.key == "lab_supervisor"),
+    )
+    received_chunks = _count_received_chunks(db, batch.id)
+    return _build_batch_detail_response(batch, received_chunks=received_chunks)
+
+
+def reprocess_upload_batch(
+    db: Session,
+    batch_id: uuid.UUID,
+    *,
+    current_user: User,
+    ip_address: str | None = None,
+) -> UploadBatchResponse:
+    batch = _get_batch_for_write(db, batch_id, current_user, for_update=True)
+    can_reprocess = batch.upload_state == "failed" or (
+        batch.upload_state == "completed" and batch.status == "uploaded"
+    )
+    if not can_reprocess:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                f"Cannot reprocess batch in upload_state='{batch.upload_state}' "
+                f"and status='{batch.status}'."
+            ),
+        )
+    if not batch.encrypted_storage_path:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot reprocess batch without an encrypted uploaded file.",
+        )
+
+    report_config = report_type_registry.get(batch.report_type)
+    if report_config is None or not report_config.enabled:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Report type '{batch.report_type}' is not enabled.",
+        )
+
+    previous_upload_state = batch.upload_state
+    previous_status = batch.status
+    batch.upload_state = "completed"
+    batch.status = "uploaded"
+    batch.scrubbed_text = None
+    batch.scrub_report_json = None
+
+    record_audit_event(
+        db,
+        action=AUDIT_ACTION_BATCH_REPROCESS_REQUESTED,
+        resource_type="upload_batch",
+        actor_user_id=current_user.id,
+        resource_id=batch.id,
+        facility_id=batch.facility_id,
+        ip_address=ip_address,
+        metadata={
+            "previous_upload_state": previous_upload_state,
+            "previous_status": previous_status,
+        },
+        commit=False,
+    )
+    db.commit()
+
+    # Pass only batch_id to Redis/Celery; never transmit file bytes, OCR text, or PII.
+    try:
+        process_batch.delay(str(batch.id))
+    except Exception:
+        logger.exception("Failed to enqueue uploads.process_batch for batch_id=%s", batch.id)
+    db.refresh(batch)
+
+    received_chunks = _count_received_chunks(db, batch.id)
+    return _build_batch_response(batch, received_chunks=received_chunks)

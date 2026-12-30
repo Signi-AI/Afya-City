@@ -1172,6 +1172,184 @@
         "title": "RootResponse",
         "type": "object"
       },
+      "ScrubRedactionCounts": {
+        "properties": {
+          "address": {
+            "default": 0,
+            "title": "Address",
+            "type": "integer"
+          },
+          "email": {
+            "default": 0,
+            "title": "Email",
+            "type": "integer"
+          },
+          "id_number": {
+            "default": 0,
+            "title": "Id Number",
+            "type": "integer"
+          },
+          "lab_number": {
+            "default": 0,
+            "title": "Lab Number",
+            "type": "integer"
+          },
+          "person": {
+            "default": 0,
+            "title": "Person",
+            "type": "integer"
+          },
+          "phone": {
+            "default": 0,
+            "title": "Phone",
+            "type": "integer"
+          }
+        },
+        "title": "ScrubRedactionCounts",
+        "type": "object"
+      },
+      "ScrubReportResponse": {
+        "properties": {
+          "char_count": {
+            "default": 0,
+            "title": "Char Count",
+            "type": "integer"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "duration_ms": {
+            "default": 0,
+            "title": "Duration Ms",
+            "type": "integer"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "lab_hashes_generated": {
+            "default": 0,
+            "title": "Lab Hashes Generated",
+            "type": "integer"
+          },
+          "ocr_engine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ocr Engine"
+          },
+          "ocr_used": {
+            "default": false,
+            "title": "Ocr Used",
+            "type": "boolean"
+          },
+          "page_count": {
+            "default": 0,
+            "title": "Page Count",
+            "type": "integer"
+          },
+          "parser_used": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parser Used"
+          },
+          "redaction_counts": {
+            "$ref": "#/components/schemas/ScrubRedactionCounts"
+          },
+          "row_count": {
+            "default": 0,
+            "title": "Row Count",
+            "type": "integer"
+          },
+          "schema_version": {
+            "default": "1.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "total_redactions": {
+            "default": 0,
+            "title": "Total Redactions",
+            "type": "integer"
+          }
+        },
+        "title": "ScrubReportResponse",
+        "type": "object"
+      },
+      "ScrubSummaryResponse": {
+        "properties": {
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "ocr_used": {
+            "default": false,
+            "title": "Ocr Used",
+            "type": "boolean"
+          },
+          "parser_used": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parser Used"
+          },
+          "total_redactions": {
+            "default": 0,
+            "title": "Total Redactions",
+            "type": "integer"
+          }
+        },
+        "title": "ScrubSummaryResponse",
+        "type": "object"
+      },
       "TokenLoginResponse": {
         "properties": {
           "access_token": {
@@ -1258,6 +1436,142 @@
         "title": "TotpVerifyResponse",
         "type": "object"
       },
+      "UploadBatchDetailResponse": {
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "facility_id": {
+            "format": "uuid",
+            "title": "Facility Id",
+            "type": "string"
+          },
+          "file_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Sha256"
+          },
+          "file_size_bytes": {
+            "title": "File Size Bytes",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "original_filename": {
+            "title": "Original Filename",
+            "type": "string"
+          },
+          "received_chunks": {
+            "title": "Received Chunks",
+            "type": "integer"
+          },
+          "report_type": {
+            "title": "Report Type",
+            "type": "string"
+          },
+          "reporting_week_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporting Week Start"
+          },
+          "scrub_report_json": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScrubReportResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scrub_summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScrubSummaryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "uploaded",
+              "parsing",
+              "scrubbed",
+              "extracting",
+              "needs_review",
+              "approved",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total_chunks": {
+            "title": "Total Chunks",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "upload_state": {
+            "enum": [
+              "uploading",
+              "completed",
+              "failed",
+              "aborted"
+            ],
+            "title": "Upload State",
+            "type": "string"
+          },
+          "uploaded_by_user_id": {
+            "format": "uuid",
+            "title": "Uploaded By User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "facility_id",
+          "uploaded_by_user_id",
+          "report_type",
+          "original_filename",
+          "content_type",
+          "file_size_bytes",
+          "total_chunks",
+          "received_chunks",
+          "upload_state",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "UploadBatchDetailResponse",
+        "type": "object"
+      },
       "UploadBatchResponse": {
         "properties": {
           "content_type": {
@@ -1317,6 +1631,16 @@
               }
             ],
             "title": "Reporting Week Start"
+          },
+          "scrub_summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScrubSummaryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "status": {
             "enum": [
@@ -2938,6 +3262,102 @@
           }
         ],
         "summary": "List Upload Batches Endpoint",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/uploads/batches/{batch_id}": {
+      "get": {
+        "operationId": "get_upload_batch_detail_endpoint_api_v1_uploads_batches__batch_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadBatchDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Upload Batch Detail Endpoint",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/uploads/batches/{batch_id}/reprocess": {
+      "post": {
+        "operationId": "reprocess_upload_batch_endpoint_api_v1_uploads_batches__batch_id__reprocess_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadBatchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Reprocess Upload Batch Endpoint",
         "tags": [
           "uploads"
         ]
