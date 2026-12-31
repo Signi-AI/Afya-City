@@ -1,6 +1,6 @@
 # AfyaCity AI — Project Agent Rules
 
-Always read [docs/decisions.md](docs/decisions.md) before architectural or scope changes. It is the active source of truth and supersedes [docs/agent.md](docs/agent.md) wherever they differ. Execution milestones live in [docs/plan.md](docs/plan.md), [docs/milstone/first_week/week1.md](docs/milstone/first_week/week1.md), [docs/milstone/second_week/week2.md](docs/milstone/second_week/week2.md), and [docs/milstone/third_week/week3.md](docs/milstone/third_week/week3.md).
+Always read [docs/decisions.md](docs/decisions.md) before architectural or scope changes. It is the active source of truth and supersedes [docs/agent.md](docs/agent.md) wherever they differ. Execution milestones live in [docs/plan.md](docs/plan.md), [docs/milstone/first_week/week1.md](docs/milstone/first_week/week1.md), [docs/milstone/second_week/week2.md](docs/milstone/second_week/week2.md), [docs/milstone/third_week/week3.md](docs/milstone/third_week/week3.md), and [docs/milstone/fourth_week/week4.md](docs/milstone/fourth_week/week4.md).
 
 ## Code Quality Rules
 

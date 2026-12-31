@@ -16,7 +16,7 @@ description: >-
 AfyaCity AI is an open-source (Apache 2.0) early-warning antimicrobial resistance (AMR) surveillance platform built from scratch for **Mbeya City Council, Department of Health** (Mbeya, Tanzania), led by **MUST CITT / `signiAI` Hub** (Project Lead: Alfred) with **NIMR-Mbeya** as evaluation partner.
 
 - **Pilot Scope:** 6 of Mbeya City's 19 public health facilities (2 hospitals, 4 health centres).
-- **Primary Goal:** Production-ready, UAT-verified system on a single CPU-only VPS (`4 vCPU, 8 GB RAM, 80 GB SSD`) by **12 February 2027**, cutting upload-to-dashboard turnaround from up to 90 days to `<= 48 hours` and supporting `>= 80%` weekly facility reporting.
+- **Primary Goal:** Production-ready, UAT-verified system on a single CPU-only VPS (`4 vCPU, 8 GB RAM, 80 GB SSD`) by **~19 February 2027** *(extended 1 week from 12 Feb 2027 due to 4–10 Jan exam break)*, cutting upload-to-dashboard turnaround from up to 90 days to `<= 48 hours` and supporting `>= 80%` weekly facility reporting.
 - **Weekly Pipeline:** Upload (phone photo, scanned/digital PDF, XLSX/CSV, DOCX in EN/SW) -> Local Parse/OCR + Salted Hash + PII Scrub -> Swappable LLM Structured Extraction (WHONET codes + confidence + source snippets) -> Rule-Based Validation -> Lab Supervisor HITL Approval -> City Dashboard & Deterministic Wilson CI Alerts -> CMOH Review & Clinician Email.
 
 ## Dependencies
@@ -25,7 +25,7 @@ Consult authoritative sources in strict precedence order before changing scope, 
 
 1. **`docs/decisions.md`**: Active source of truth; supersedes `docs/agent.md` wherever they differ.
 2. **`docs/plan.md`**: Full 8-week delivery plan, external dependency schedule, data model summary, and risk register.
-3. **`docs/milstone/first_week/{week1,week1_summary}.md`, `docs/milstone/second_week/{week2,week2_summary}.md` & `docs/milstone/third_week/{week3,week3_contracts,week3_summary}.md`** *(note directory spelling: `milstone`)*: Detailed weekly engineering tasks, contracts, completion summaries, and sign-off criteria (`<ordinal>_week/week<N>.md` as new weekly plans are added).
+3. **`docs/milstone/first_week/{week1,week1_summary}.md`, `docs/milstone/second_week/{week2,week2_summary}.md`, `docs/milstone/third_week/{week3,week3_contracts,week3_summary}.md` & `docs/milstone/fourth_week/{week4,week4_contracts}.md`** *(note directory spelling: `milstone`)*: Detailed weekly engineering tasks, contracts, completion summaries, and sign-off criteria (`<ordinal>_week/week<N>.md` as new weekly plans are added).
 4. **`docs/database-models.md`**: Active 18-table ER diagram and column/constraint reference (`BE-2`).
 5. **`AGENTS.md`**: Code quality, privacy/PII boundaries, git hygiene, and the workspace skills index.
 6. **`afyacity-git-workflow`**: Branching, atomic commits, and mandatory pre-PR verification checks.
@@ -33,9 +33,9 @@ Consult authoritative sources in strict precedence order before changing scope, 
 ## Quick Start
 
 ### Current Status Snapshot
-- **Timeline:** 11 Dec 2026 (scaffold) / 14 Dec 2026 (Week 1) -> **12 Feb 2027** (8 build weeks + 5-day UAT buffer).
+- **Timeline:** 11 Dec 2026 (scaffold) / 14 Dec 2026 (Week 1) -> **~19 Feb 2027** *(8 build weeks + 1-week exam break 4–10 Jan 2027 + 5-day UAT buffer)*.
 - **Branching Policy:** **`dev` is the official default branch** (protected; PRs required). **Never touch `main`** — leave `main` untouched for explicit releases only. All Week 2+ feature/chore branches start from `dev` and merge into `dev` via PRs with green CI.
-- **Active Phase:** **Week 3 (Parsing, Local OCR & PII Scrubbing) complete & E2E verified**; `dev` is synced through PR `#49` (`aee2ea5`) with final Week 3 frontend & sign-off PR (`#48`) in flight on `feat/w3-fe-batch-status-signoff`. Ready to start **Week 4 (Extraction & Validation)** on Monday 4 Jan 2027 after Friday 1 Jan New Year's Day holiday.
+- **Active Phase:** **Week 3 signed off & merged on `dev` (`67175e1`, PR `#50`)**; **Exam Break scheduled Mon 4 Jan – Sun 10 Jan 2027** (no build work). **Week 4 (Extraction & Validation)** starts **Monday 11 Jan 2027**; Week 4 milestone & contracts (`W4-1`) are in flight on `chore/w4-milestone-contracts`.
 - **Merged Baseline (`dev` / Week 1 history on `main`):**
   - Initial scaffold (`e724ede`, `42af93e`): Repo hygiene (`.gitignore`, `.env.example`), 5-service strict-`.env` `docker-compose.yml`, FastAPI + Celery + `GET /api/v1/health` + `ReportTypeRegistry` (`BE-1`), and Vite/React/TS base with `frontend/Dockerfile` + `/api` proxy (`FE-2`)
   - Initial skills (`3691a82`) & PR #3 (`c507d4e`): `AGENTS.md`, initial 10 workspace skills, and Day 1 `afyacity-stack-dev` strict-`.env` Compose alignment
@@ -64,9 +64,10 @@ Consult authoritative sources in strict precedence order before changing scope, 
   - PR #45 (`5f0bb1a`): Issue `#42` (`W3-4` / `BE-W3-3`) — salted SHA-256 lab-ID hashing (`PII_HASH_SALT` -> `[LAB_HASH:<sha256>]`), 3-layer local EN/SW PII scrubber with clinical/facility allowlist, count-only `scrub_report_json`, `assert_text_only_payload()` guard, and `test_pii_scrubber.py`
   - PR #46 (`ca3ed78`): Issue `#43` (`W3-5` / `BE-W3-4`) — Celery `uploads.process_batch` ingestion pipeline (`uploaded -> parsing -> scrubbed` / `failed`, in-memory decryption, sanitized audit hooks), `GET /api/v1/uploads/batches/{batch_id}`, `POST /api/v1/uploads/batches/{batch_id}/reprocess`, `scrub_summary`, OpenAPI/TS sync, and `test_ingestion_pipeline.py`
   - PR #49 (`aee2ea5`): Issue `#47` (`W3-6` / `BE-W3-5`) — automated zero-PII-leakage proof suite (`test_pii_zero_leakage.py` proving `0` of 42 `planted_pii` values leak across all 7 synthetic reports) and isolated VPS RAM benchmark script (`benchmark_parsing_ram.py`, peak `245.30 MB`–`246.18 MB` / ~`3%` of `8192 MB` RAM in Docker)
+  - PR #50 (`67175e1`): Issue `#48` (`W3-7` / `FE-W3-1` & Week 3 Sign-Off) — conditional `5s` batch status polling (auto-stop when settled), count-only **Processing & Privacy Summary** modal (`BatchPrivacySummaryModal`), **Retry Processing** action, Vitest coverage (`42` tests passing), full-stack Docker Compose + headless Chrome E2E across all 6 formats (`360x640` & `1280x800`), `docs/milstone/third_week/week3_summary.md`, and Week 3 roadmap sign-off
 - **In Flight (Open Branch targeting `dev`):**
-  - `feat/w3-fe-batch-status-signoff` (Issue `#48` / `W3-7` / `FE-W3-1`): Conditional `5s` batch status polling (auto-stop when settled), count-only **Processing & Privacy Summary** modal (`BatchPrivacySummaryModal`), **Retry Processing** action, Vitest coverage (`42` tests passing), full-stack Docker Compose + headless Chrome E2E across all 6 formats (`360x640` & `1280x800`), `docs/milstone/third_week/week3_summary.md`, and Week 3 roadmap sign-off.
-- **Immediate Next Step:** Merge Issue `#48` (`feat/w3-fe-batch-status-signoff`) into `dev` -> start **Week 4 (Extraction & Validation)** on Mon 4 Jan 2027 (confirm OpenAI API key & live `LLM_MODEL` with Alfred; seed WHONET `organisms`/`antibiotics`/`specimens` vocabularies; wire structured `amr_culture` extraction, rule-based validator flags, `ai_call_logs`, and `eval_runs`).
+  - `chore/w4-milestone-contracts` (Issue `W4-1` / `BE-W4-0`): Week 4 milestone plan (`docs/milstone/fourth_week/week4.md`) and technical/API contracts (`docs/milstone/fourth_week/week4_contracts.md`) incorporating the **Mon 4 Jan – Sun 10 Jan 2027 Exam Break** and scheduling Week 4 for **Mon 11 Jan – Sun 17 Jan 2027**.
+- **Immediate Next Step:** Merge `chore/w4-milestone-contracts` into `dev` -> **Exam Break (Mon 4 Jan – Sun 10 Jan 2027, no build work)** -> resume **Mon 11 Jan 2027** with **Week 4 Issue 2 (`W4-2` / `BE-W4-1`)**: seed WHONET `organisms`/`antibiotics`/`specimens` vocabularies (`fixtures/whonet/` + `seed_whonet.py`) and read-only lookup APIs (confirm OpenAI API key + live `LLM_MODEL` with Alfred before Mon 11 Jan).
 
 ### Session Start Check
 Run before starting work so you confirm branch, history, and dirty state:
@@ -110,11 +111,14 @@ git status -sb
 - [x] CPU-friendly local OCR for scanned PDFs and phone photos/images within `4 vCPU / 8 GB RAM` budget *(merged — PR #44)*
 - [x] Salted one-way SHA-256 hashing of lab/patient numbers (`PII_HASH_SALT` from env) *before* redaction *(merged — PR #45)*
 - [x] Local EN/SW PII scrubber (3-layer structured, label-anchored EN/SW & pattern rules with clinical/facility allowlist for names, `+255`/`06x`/`07x` phones, Swahili labels like `Jina la Mgonjwa`, `Namba ya Maabara`) *(merged — PR #45)*
-- [x] Persist `scrub_report_json` per batch + wire Celery pipeline (`uploaded` -> `parsing` -> `scrubbed`) + detail/reprocess APIs + mobile `/upload` live status polling, Privacy Summary modal & retry action *(merged backend — PR #46; frontend & sign-off in `feat/w3-fe-batch-status-signoff` / `#48`)*
+- [x] Persist `scrub_report_json` per batch + wire Celery pipeline (`uploaded` -> `parsing` -> `scrubbed`) + detail/reprocess APIs + mobile `/upload` live status polling, Privacy Summary modal & retry action *(merged — PR #46 & PR #50)*
 - [x] Automated PII leakage test suite proving zero `planted_pii` strings survive across all 6 synthetic formats (7 report files) + peak RAM benchmark (`245.30 MB`–`246.18 MB` / ~`3%` of `8192 MB` RAM in Linux Docker) *(merged — PR #49)*
-- [x] **Done when:** Every synthetic format converts to de-identified text, scrub reports persist, and automated tests prove zero PII leaks out of the server. *(Verified E2E across all 7 synthetic reports in `feat/w3-fe-batch-status-signoff` / `#48`; Summary: `docs/milstone/third_week/week3_summary.md`)*
+- [x] **Done when:** Every synthetic format converts to de-identified text, scrub reports persist, and automated tests prove zero PII leaks out of the server. *(Verified E2E across all 7 synthetic reports — merged in PR #50; Summary: `docs/milstone/third_week/week3_summary.md`)*
 
-#### Week 4 (4–10 Jan 2027): Extraction & Validation
+#### Exam Break (4–10 Jan 2027 — No Build Work Scheduled)
+- [x] **Schedule Extension Recorded:** Paused build work for 1 week due to exams; Weeks 4–8 and Buffer Week shifted forward by 1 week (target delivery: **~19 February 2027**).
+
+#### Week 4 (11–17 Jan 2027): Extraction & Validation
 - [ ] Seed WHONET `organisms`, `antibiotics` (with aliases/Swahili synonyms), and `specimens` vocabularies (using `fixtures/whonet/`)
 - [ ] Structured LLM extraction (`amr_culture`) returning core fields (`facility`, `specimen`, `organism`, `antibiotic`, `result` [S/I/R], `date`) + optional `age_group`, `sex`, `patient_setting`, per-field confidence, and exact `source_snippet`
 - [ ] Rule-based validator flagging (never auto-fixing): unknown facility/organism/antibiotic, invalid result, out-of-range dates, missing/low-confidence fields, and duplicate fingerprint (`facility_id + lab_number_hash + organism + antibiotic + specimen_date`)
@@ -122,21 +126,21 @@ git status -sb
 - [ ] Automated field-level accuracy & duplicate-detection eval script against `fixtures/synthetic/ground_truth.json` (saving to `eval_runs`)
 - [ ] **Done when:** Synthetic batches produce validated `lab_records` with flags, AI calls are logged, and accuracy metrics report cleanly.
 
-#### Week 5 (11–17 Jan 2027): Review & Approval
+#### Week 5 (18–24 Jan 2027): Review & Approval
 - [ ] Mobile-friendly `/review` UI showing extracted rows beside exact `source_snippet` with flags and low-confidence fields highlighted
 - [ ] Supervisor & assigned backup-approver inline row editing logging before/after JSON to `lab_record_edit_logs` and re-running validation
 - [ ] Batch approve / reject transitions (`needs_review` -> `approved` / `rejected`) stamping `approved_by_user_id`, `approved_at`, and `raw_delete_after`
 - [ ] Strict query guard ensuring **only approved records** (`is_approved_for_dashboard = True`) appear on the dashboard or feed alerts
 - [ ] **Done when:** End-to-end cycle works (`upload -> parse/scrub -> extract/validate -> review/edit -> approve`) and unapproved/rejected records never leak into analytics.
 
-#### Week 6 (18–24 Jan 2027): Dashboard, Alerts & Early VPS Prep
+#### Week 6 (25–31 Jan 2027): Dashboard, Alerts & Early VPS Prep
 - [ ] City `/dashboard` UI (Recharts resistance trends by organism/antibiotic/facility, Leaflet PostGIS facility map, weekly reporting compliance)
 - [ ] Pluggable deterministic statistical alert engine: rolling 4-week vs 12-week baseline, Wilson CI, `n >= 10` isolates per facility/organism/antibiotic pair, city-level alert when `>= 2` facilities rise together, baseline-collection mode for sparse history
 - [ ] Seed 20+ weeks of synthetic multi-facility history with planted resistance spikes and realistic low-volume health-centre noise
 - [ ] Early ops prep: provision VPS, DNS/subdomain, off-VPS backup target, and schedule Week 8 UAT participants
 - [ ] **Done when:** Planted spikes fire alerts, low-volume noise does not, and all 6 pilot facilities render accurately on the dashboard.
 
-#### Week 7 (25–31 Jan 2027): Alert Review, Metrics & DHIS2 Mock
+#### Week 7 (1–7 Feb 2027): Alert Review, Metrics & DHIS2 Mock
 - [ ] Plain-language LLM alert summary drafts triggered on new statistical alerts (logged in `ai_call_logs`)
 - [ ] CMOH `/alerts` review UI & API: classify (`useful` / `false_alarm`), record `action_taken` (`prescribing_review`, `infection_control`, `none`, `other`), `review_note`, and dispatch alerts
 - [ ] In-app notifications + SMTP email delivery to clinicians (no SMS/WhatsApp)
@@ -144,7 +148,7 @@ git status -sb
 - [ ] DHIS2 adapter interface + mock implementation (`pull_mfl`, weekly `push_indicators`, `dhis2_sync_logs`)
 - [ ] **Done when:** CMOH reviews an alert with its draft summary, clinicians receive email notifications, and `/metrics` reflects all KPIs.
 
-#### Week 8 (1–7 Feb 2027): Deploy, Harden & UAT
+#### Week 8 (8–14 Feb 2027): Deploy, Harden & UAT
 - [ ] Production Docker Compose + reverse proxy with automatic TLS (HTTPS), UFW firewall, and API rate limiting
 - [ ] Daily encrypted off-VPS backup script + **tested restore drill** verifying DB and storage recovery
 - [ ] Scheduled Celery Beat job deleting raw files 30 days after `approved_at` (with `audit_logs` entries) + uptime monitoring
@@ -153,9 +157,9 @@ git status -sb
 - [ ] User Acceptance Testing (UAT) with at least one real lab technician and one lab supervisor
 - [ ] **Done when:** Full stack runs on VPS over HTTPS, backup restore passes, and a real user completes a full weekly cycle unassisted.
 
-#### Buffer Week (8–12 Feb 2027): UAT Fixes & Handover
+#### Buffer Week (15–19 Feb 2027): UAT Fixes & Handover
 - [ ] **Feature freeze:** UAT bug fixes, UX clarifications, and parser/threshold tuning only — no new features
-- [ ] Final handover and delivery sign-off by **12 February 2027**
+- [ ] Final handover and delivery sign-off by **19 February 2027**
 
 ### 2. External Inputs & Dependency Schedule
 
@@ -165,9 +169,9 @@ Check upcoming external blockers at least one week ahead so work never stalls:
 |---|---|---|---|---|
 | **Week 2 (21 Dec)** | Mbeya 19-facility CSV (type, ward, lat/lng, `is_pilot`, DHIS2 ID if known) | Alfred | Facility seeding (`fixtures/facilities/`) & PostGIS map | `[ ]` Pending *(unblocked via synthetic template `fixtures/facilities/mbeya_facilities_synthetic.csv` — PR #20)* |
 | **Week 3 (28 Dec)** *(rec.)* | 3–5 anonymized real sample reports (EN/SW layouts) | Alfred | Real-world OCR & PII regex tuning | `[ ]` Pending |
-| **Week 4 (4 Jan)** | OpenAI API key + exact live `LLM_MODEL` string | Alfred | Live GPT-6 extraction & eval | `[ ]` Pending |
-| **Week 6 (18 Jan)** | VPS SSH access (`4 vCPU / 8 GB / 80 GB`), DNS, backup target, UAT booking | Alfred | On-time Week 8 deploy & UAT | `[ ]` Pending |
-| **Week 7 (25 Jan)** | SMTP credentials + initial pilot user roster | Alfred | Clinician alert emails & UAT accounts | `[ ]` Pending |
+| **Week 4 (11 Jan)** | OpenAI API key + exact live `LLM_MODEL` string | Alfred | Live GPT-6 extraction & eval | `[ ]` Pending |
+| **Week 6 (25 Jan)** | VPS SSH access (`4 vCPU / 8 GB / 80 GB`), DNS, backup target, UAT booking | Alfred | On-time Week 8 deploy & UAT | `[ ]` Pending |
+| **Week 7 (1 Feb)** | SMTP credentials + initial pilot user roster | Alfred | Clinician alert emails & UAT accounts | `[ ]` Pending |
 
 ### 3. Verified Codebase Map (What Already Exists)
 
@@ -179,7 +183,7 @@ Consult this map before creating new files so you extend existing modules instea
 | **Backend Core** | `backend/pyproject.toml`, `backend/requirements.txt`, `backend/requirements-dev.txt`, `backend/app/main.py`, `backend/app/core/{config,db,security,rate_limit,rbac,storage}.py`, `backend/app/worker/{celery_app,tasks}.py`, `backend/app/api/v1/{router,health,auth,users,audit,facilities,uploads}.py`, `backend/app/schemas/{health,auth,pagination,users,audit,facilities,uploads}.py`, `backend/app/services/{auth,users,audit,facilities,uploads,ingestion_pipeline}.py`, `backend/app/services/parsing/{__init__,base,csv_parser,excel_parser,docx_parser,pdf_parser,ocr}.py`, `backend/app/services/pii/{__init__,hashing,patterns,scrubber}.py`, `backend/scripts/{export_openapi,seed_roles,create_admin,seed_facilities,benchmark_parsing_ram}.py` |
 | **Database (18 Tables)** | `backend/app/models/{__init__,auth,facility,vocabulary,ingestion,surveillance,governance,mixins}.py`, `backend/alembic/env.py`, `backend/alembic/versions/0001_initial_schema.py`, `docs/database-models.md` |
 | **AI & Report Types** | `backend/app/services/report_types.py`, `backend/app/services/llm/{__init__,base,guard,mock_provider,openai_provider,factory}.py`, `backend/app/schemas/llm.py` |
-| **OpenAPI, Docs & Fixtures** | `backend/scripts/export_openapi.py`, `backend/openapi.json`, `docs/milstone/first_week/{week1,week1_summary}.md`, `docs/milstone/second_week/{week2,week2_contracts,week2_summary}.md`, `docs/milstone/third_week/{week3,week3_contracts,week3_summary}.md`, `fixtures/synthetic/generate_fixtures.py`, `fixtures/synthetic/reports/` (7 EN/SW files across 6 formats), `fixtures/synthetic/ground_truth.json`, `fixtures/facilities/{README.md,mbeya_facilities_synthetic.csv}`, `fixtures/whonet/` |
+| **OpenAPI, Docs & Fixtures** | `backend/scripts/export_openapi.py`, `backend/openapi.json`, `docs/milstone/first_week/{week1,week1_summary}.md`, `docs/milstone/second_week/{week2,week2_contracts,week2_summary}.md`, `docs/milstone/third_week/{week3,week3_contracts,week3_summary}.md`, `docs/milstone/fourth_week/{week4,week4_contracts}.md`, `fixtures/synthetic/generate_fixtures.py`, `fixtures/synthetic/reports/` (7 EN/SW files across 6 formats), `fixtures/synthetic/ground_truth.json`, `fixtures/facilities/{README.md,mbeya_facilities_synthetic.csv}`, `fixtures/whonet/` |
 | **Backend Tests** | `backend/tests/{test_health,test_models_metadata,test_llm_provider,test_export_openapi,test_synthetic_fixtures,test_facility_csv_fixture,test_auth,test_rbac,test_users,test_audit,test_facilities,test_uploads,test_parsers,test_ocr,test_pii_scrubber,test_ingestion_pipeline,test_pii_zero_leakage}.py` |
 | **Frontend** | `frontend/{Dockerfile,vite.config.ts,vitest.config.ts,.oxlintrc.json}`, `frontend/src/{App.tsx,routes.ts,index.css}`, `frontend/src/context/{AuthContext.tsx,authState.ts}`, `frontend/src/hooks/useDebouncedValue.ts`, `frontend/src/components/{AppShell,Sidebar,Topbar,Footer,ProtectedRoute}.tsx`, `frontend/src/components/ui/{DataTable,FileUploadDropzone,Modal,PageHeader,StatusBadge,Toast}.tsx`, `frontend/src/components/uploads/BatchPrivacySummaryModal.tsx`, `frontend/src/components/admin/{UsersTab,FacilitiesTab,BackupApproversTab,AuditLogsTab}.tsx`, `frontend/src/pages/{HealthPage,LoginPage,UploadPage,AdminPage,DashboardPlaceholderPage,ModulePlaceholderPage}.tsx`, `frontend/src/api/{client.ts,schema.d.ts,uploads.ts,admin.ts}`, `frontend/src/{App,Auth,Upload,Admin}.test.tsx` |
 
