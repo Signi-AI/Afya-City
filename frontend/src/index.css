@@ -1314,6 +1314,17 @@ textarea:focus-visible {
   color: var(--color-text-secondary);
 }
 
+.batch-summary-hint {
+  font-size: 0.76rem;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
+.batch-summary-hint-error {
+  color: var(--color-resistant-text);
+  font-weight: 600;
+}
+
 .cell-nowrap {
   white-space: nowrap;
 }
@@ -1576,6 +1587,7 @@ textarea:focus-visible {
   margin: 0.25rem 0 0;
   font-size: 0.88rem;
   color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
 }
 
 .modal-close-btn {
@@ -1662,6 +1674,163 @@ textarea:focus-visible {
   overflow-wrap: anywhere;
 }
 
+.privacy-summary-stack {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.privacy-summary-note {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-info-border);
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.privacy-error-box {
+  margin-bottom: 0;
+}
+
+.privacy-error-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+}
+
+.privacy-error-message {
+  margin: 0;
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+
+.privacy-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-subtle);
+}
+
+.privacy-meta-grid dt {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+
+.privacy-meta-grid dd {
+  margin: 0.2rem 0 0;
+  font-size: 0.88rem;
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.privacy-redactions-section {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.privacy-section-title {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.privacy-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.privacy-stat-card {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.7rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-brand-50);
+}
+
+.privacy-stat-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--color-brand-700);
+}
+
+.privacy-stat-value {
+  font-size: 1.35rem;
+  line-height: 1.2;
+  color: var(--color-brand-900);
+}
+
+.privacy-category-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.privacy-category-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-surface);
+}
+
+.privacy-category-item dt {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.privacy-category-item dd {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.privacy-pending-panel {
+  padding: 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-secondary);
+  font-size: 0.88rem;
+}
+
+.privacy-retry-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-control);
+  background: var(--color-bg-subtle);
+}
+
+.privacy-retry-copy {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
 @media (min-width: 640px) {
   .admin-form-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1673,6 +1842,20 @@ textarea:focus-visible {
 
   .audit-detail-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .privacy-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .privacy-category-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .privacy-retry-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
   }
 
   .modal-footer {

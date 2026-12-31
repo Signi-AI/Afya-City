@@ -113,7 +113,12 @@ export default function Modal({
           <>
             <div className="modal-body">{children}</div>
             <div className="modal-footer">
-              <button type="button" className="btn-secondary modal-footer-btn" onClick={onClose}>
+              <button
+                type="button"
+                className="btn-secondary modal-footer-btn"
+                disabled={submitting}
+                onClick={onClose}
+              >
                 Close
               </button>
             </div>

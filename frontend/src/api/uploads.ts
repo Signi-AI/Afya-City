@@ -5,7 +5,11 @@ export type UploadInitRequest = components['schemas']['UploadInitRequest']
 export type UploadInitResponse = components['schemas']['UploadInitResponse']
 export type UploadChunkResponse = components['schemas']['UploadChunkResponse']
 export type UploadCompleteRequest = components['schemas']['UploadCompleteRequest']
+export type ScrubRedactionCounts = components['schemas']['ScrubRedactionCounts']
+export type ScrubSummaryResponse = components['schemas']['ScrubSummaryResponse']
+export type ScrubReportResponse = components['schemas']['ScrubReportResponse']
 export type UploadBatchResponse = components['schemas']['UploadBatchResponse']
+export type UploadBatchDetailResponse = components['schemas']['UploadBatchDetailResponse']
 export type PaginatedUploadBatchResponse =
   components['schemas']['PaginatedResponse_UploadBatchResponse_']
 export type UploadBatchesQuery = NonNullable<
@@ -18,6 +22,22 @@ export const ACTIVE_REPORT_TYPE = 'amr_culture'
 export const ACCEPTED_UPLOAD_EXTENSIONS = '.csv,.xlsx,.xls,.docx,.pdf,.png,.jpg,.jpeg'
 export const MAX_UPLOAD_BYTES = 26_214_400
 export const MAX_CHUNK_RETRIES = 3
+export const ACTIVE_BATCH_POLL_INTERVAL_MS = 5_000
+
+const PARSER_LABELS: Record<string, string> = {
+  csv: 'CSV Parser',
+  xlsx: 'Excel (.xlsx)',
+  xls: 'Excel (.xls)',
+  docx: 'Word (.docx)',
+  pdf_text: 'Digital PDF',
+  pdf_ocr: 'Scanned PDF (OCR)',
+  pdf_hybrid: 'Hybrid PDF (Text + OCR)',
+  image_ocr: 'Image OCR',
+}
+
+const OCR_ENGINE_LABELS: Record<string, string> = {
+  tesseract_eng_swa: 'Tesseract (EN + SW)',
+}
 
 const ALLOWED_EXTENSIONS = new Set([
   '.csv',
@@ -183,6 +203,51 @@ function isPaginatedUploadBatchResponse(value: unknown): value is PaginatedUploa
   )
 }
 
+export function isBatchActivelyProcessing(
+  batch: Pick<UploadBatchResponse, 'upload_state' | 'status'>,
+): boolean {
+  return (
+    batch.upload_state === 'completed' &&
+    (batch.status === 'uploaded' || batch.status === 'parsing')
+  )
+}
+
+export function isBatchReprocessable(
+  batch: Pick<UploadBatchResponse, 'upload_state' | 'status'>,
+): boolean {
+  return (
+    batch.upload_state === 'failed' ||
+    (batch.upload_state === 'completed' && batch.status === 'uploaded')
+  )
+}
+
+export function formatParserLabel(parserUsed: string | null | undefined): string {
+  if (!parserUsed) {
+    return 'Pending'
+  }
+  return PARSER_LABELS[parserUsed] ?? parserUsed.replace(/_/g, ' ')
+}
+
+export function formatOcrEngineLabel(
+  ocrUsed: boolean,
+  ocrEngine: string | null | undefined,
+): string {
+  if (!ocrUsed) {
+    return 'Not required (direct text)'
+  }
+  if (!ocrEngine) {
+    return 'Local CPU OCR'
+  }
+  return OCR_ENGINE_LABELS[ocrEngine] ?? ocrEngine.replace(/_/g, ' ')
+}
+
+export function formatErrorCodeLabel(errorCode: string | null | undefined): string {
+  if (!errorCode) {
+    return 'Processing failed'
+  }
+  return errorCode.replace(/_/g, ' ')
+}
+
 export async function listUploadBatches(
   query: UploadBatchesQuery,
   signal?: AbortSignal,
@@ -194,6 +259,43 @@ export async function listUploadBatches(
   if (error || !isPaginatedUploadBatchResponse(data)) {
     throw new UploadApiError(
       extractApiErrorMessage(error, response, 'Unable to load recent facility uploads.'),
+      response.status,
+    )
+  }
+  return data
+}
+
+export async function getUploadBatchDetail(
+  batchId: string,
+  signal?: AbortSignal,
+): Promise<UploadBatchDetailResponse> {
+  const { data, error, response } = await apiClient.GET('/api/v1/uploads/batches/{batch_id}', {
+    params: { path: { batch_id: batchId } },
+    signal,
+  })
+  if (error || !data) {
+    throw new UploadApiError(
+      extractApiErrorMessage(error, response, 'Unable to load batch processing summary.'),
+      response.status,
+    )
+  }
+  return data
+}
+
+export async function reprocessUploadBatch(
+  batchId: string,
+  signal?: AbortSignal,
+): Promise<UploadBatchResponse> {
+  const { data, error, response } = await apiClient.POST(
+    '/api/v1/uploads/batches/{batch_id}/reprocess',
+    {
+      params: { path: { batch_id: batchId } },
+      signal,
+    },
+  )
+  if (error || !data) {
+    throw new UploadApiError(
+      extractApiErrorMessage(error, response, 'Unable to retry batch processing.'),
       response.status,
     )
   }
