@@ -201,13 +201,13 @@ To finish reliably by **Thursday 31 Dec** without cutting corners on privacy:
 
 All items must pass on `dev` before Week 3 sign-off:
 
-- [ ] `docs/milstone/third_week/week3.md` and `week3_contracts.md` merged to `dev` *(Issue 1)*.
-- [ ] CSV, `.xlsx`, `.xls`, `.docx`, and digital `.pdf` parsers pass unit tests; Tesseract (`eng+swa`) runs cleanly in Docker & CI *(Issue 2)*.
-- [ ] Local CPU OCR accurately reads `sw_scanned_report.pdf`, `en_scanned_slip.png`, and `sw_phone_photo_slip.jpg` with page/pixel safety caps *(Issue 3)*.
-- [ ] Salted SHA-256 lab-number hashing (`PII_HASH_SALT` from env) runs *before* redaction, outputting `[LAB_HASH:<sha256>]` and preserving duplicate linkage without leaking raw lab IDs *(Issue 4)*.
-- [ ] Celery `uploads.process_batch` transitions `uploaded -> parsing -> scrubbed` (decrypting in memory only), persists `scrubbed_text` & non-identifying `scrub_report_json`, logs sanitized `audit_logs`, and handles failures cleanly *(Issue 5)*.
-- [ ] `GET /api/v1/uploads/batches/{batch_id}` and `POST /api/v1/uploads/batches/{batch_id}/reprocess` enforce RBAC & facility scoping and expose zero raw PII *(Issue 5)*.
-- [ ] Automated zero-PII-leakage suite proves **0 of 42 `planted_pii` values** survive across all 7 synthetic reports in `scrubbed_text`, `scrub_report_json`, `audit_logs`, or `MockProvider` input, and every output passes `assert_text_only_payload()` *(Issue 6)*.
-- [ ] Peak worker RAM benchmark runs across all 7 formats and confirms safe headroom within the `4 vCPU / 8 GB RAM` VPS budget *(Issue 6)*.
-- [ ] Mobile-first `/upload` UI (`360x640`) polls active batches cleanly, displays the non-identifying Scrub Summary modal, supports failed-batch retry, and passes `oxlint`, `tsc`, Vitest, and `vite build` *(Issue 7)*.
-- [ ] GitHub Actions CI (`backend`, `frontend`, `openapi-sync`) is green on `dev`, `week3_summary.md` is written, and `.agents/skills/afyacity-project-roadmap-and-progress/SKILL.md` is updated *(Issue 7)*.
+- [x] `docs/milstone/third_week/week3.md` and `week3_contracts.md` merged to `dev` *(Issue 1 / PR #39)*.
+- [x] CSV, `.xlsx`, `.xls`, `.docx`, and digital `.pdf` parsers pass unit tests; Tesseract (`eng+swa`) runs cleanly in Docker & CI *(Issue 2 / PR #40)*.
+- [x] Local CPU OCR accurately reads `sw_scanned_report.pdf`, `en_scanned_slip.png`, and `sw_phone_photo_slip.jpg` with page/pixel safety caps *(Issue 3 / PR #44)*.
+- [x] Salted SHA-256 lab-number hashing (`PII_HASH_SALT` from env) runs *before* redaction, outputting `[LAB_HASH:<sha256>]` and preserving duplicate linkage without leaking raw lab IDs *(Issue 4 / PR #45)*.
+- [x] Celery `uploads.process_batch` transitions `uploaded -> parsing -> scrubbed` (decrypting in memory only), persists `scrubbed_text` & non-identifying `scrub_report_json`, logs sanitized `audit_logs`, and handles failures cleanly *(Issue 5 / PR #46)*.
+- [x] `GET /api/v1/uploads/batches/{batch_id}` and `POST /api/v1/uploads/batches/{batch_id}/reprocess` enforce RBAC & facility scoping and expose zero raw PII *(Issue 5 / PR #46)*.
+- [x] Automated zero-PII-leakage suite proves **0 of 42 `planted_pii` values** survive across all 7 synthetic reports in `scrubbed_text`, `scrub_report_json`, `audit_logs`, or `MockProvider` input, and every output passes `assert_text_only_payload()` *(Issue 6 / PR #49)*.
+- [x] Peak worker RAM benchmark runs across all 7 formats and confirms safe headroom within the `4 vCPU / 8 GB RAM` VPS budget *(Issue 6 / PR #49 — `245.30 MB` / `2.99%` of `8192 MB` RAM in Docker)*.
+- [x] Mobile-first `/upload` UI (`360x640`) polls active batches cleanly, displays the non-identifying Scrub Summary modal, supports failed-batch retry, and passes `oxlint`, `tsc`, Vitest, and `vite build` *(Issue 7 / `#48`)*.
+- [x] GitHub Actions CI (`backend`, `frontend`, `openapi-sync`) is green on `dev`, `week3_summary.md` is written, and `.agents/skills/afyacity-project-roadmap-and-progress/SKILL.md` is updated *(Issue 7 / `#48`; summary in [./week3_summary.md](./week3_summary.md))*.

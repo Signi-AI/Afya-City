@@ -9,6 +9,7 @@ import { ACCESS_TOKEN_KEY, apiClient } from './api/client'
 import type { components } from './api/schema'
 import {
   ACCEPTED_UPLOAD_EXTENSIONS,
+  ACTIVE_BATCH_POLL_INTERVAL_MS,
   MAX_UPLOAD_BYTES,
   computeSha256Hex,
   resolveUploadContentType,
@@ -16,6 +17,7 @@ import {
 
 type CurrentUserResponse = components['schemas']['CurrentUserResponse']
 type UploadBatchResponse = components['schemas']['UploadBatchResponse']
+type UploadBatchDetailResponse = components['schemas']['UploadBatchDetailResponse']
 type PaginatedUploadBatchResponse =
   components['schemas']['PaginatedResponse_UploadBatchResponse_']
 type UploadInitResponse = components['schemas']['UploadInitResponse']
@@ -94,6 +96,108 @@ const SAMPLE_BATCH_ABORTED: UploadBatchResponse = {
   reporting_week_start: null,
   created_at: '2026-12-23T08:40:00Z',
   updated_at: '2026-12-23T08:41:00Z',
+}
+
+const SAMPLE_BATCH_SCRUBBED: UploadBatchResponse = {
+  id: 'cccccccc-cccc-cccc-cccc-cccccccccccc',
+  facility_id: FACILITY_ID,
+  uploaded_by_user_id: USER_ID,
+  report_type: 'amr_culture',
+  original_filename: 'sw_scanned_report.pdf',
+  content_type: 'application/pdf',
+  file_size_bytes: 184320,
+  file_sha256: 'c'.repeat(64),
+  total_chunks: 1,
+  received_chunks: 1,
+  upload_state: 'completed',
+  status: 'scrubbed',
+  reporting_week_start: '2026-12-28',
+  scrub_summary: {
+    parser_used: 'pdf_ocr',
+    ocr_used: true,
+    total_redactions: 12,
+    error_code: null,
+  },
+  created_at: '2026-12-30T09:10:00Z',
+  updated_at: '2026-12-30T09:10:08Z',
+}
+
+const SAMPLE_BATCH_FAILED: UploadBatchResponse = {
+  id: 'dddddddd-dddd-dddd-dddd-dddddddddddd',
+  facility_id: FACILITY_ID,
+  uploaded_by_user_id: USER_ID,
+  report_type: 'amr_culture',
+  original_filename: 'corrupt_scan.pdf',
+  content_type: 'application/pdf',
+  file_size_bytes: 8192,
+  file_sha256: 'd'.repeat(64),
+  total_chunks: 1,
+  received_chunks: 1,
+  upload_state: 'failed',
+  status: 'parsing',
+  reporting_week_start: '2026-12-28',
+  scrub_summary: {
+    parser_used: 'pdf_text',
+    ocr_used: false,
+    total_redactions: 0,
+    error_code: 'corrupted_file',
+  },
+  created_at: '2026-12-30T08:50:00Z',
+  updated_at: '2026-12-30T08:50:04Z',
+}
+
+const SAMPLE_SCRUBBED_DETAIL: UploadBatchDetailResponse = {
+  ...SAMPLE_BATCH_SCRUBBED,
+  scrub_report_json: {
+    schema_version: '1.0',
+    parser_used: 'pdf_ocr',
+    ocr_used: true,
+    ocr_engine: 'tesseract_eng_swa',
+    page_count: 2,
+    row_count: 4,
+    char_count: 912,
+    redaction_counts: {
+      person: 4,
+      phone: 4,
+      lab_number: 4,
+      email: 0,
+      id_number: 0,
+      address: 0,
+    },
+    total_redactions: 12,
+    lab_hashes_generated: 4,
+    duration_ms: 840,
+    completed_at: '2026-12-30T09:10:08Z',
+    error_code: null,
+    error_message: null,
+  },
+}
+
+const SAMPLE_FAILED_DETAIL: UploadBatchDetailResponse = {
+  ...SAMPLE_BATCH_FAILED,
+  scrub_report_json: {
+    schema_version: '1.0',
+    parser_used: 'pdf_text',
+    ocr_used: false,
+    ocr_engine: null,
+    page_count: 0,
+    row_count: 0,
+    char_count: 0,
+    redaction_counts: {
+      person: 0,
+      phone: 0,
+      lab_number: 0,
+      email: 0,
+      id_number: 0,
+      address: 0,
+    },
+    total_redactions: 0,
+    lab_hashes_generated: 0,
+    duration_ms: 35,
+    completed_at: '2026-12-30T08:50:04Z',
+    error_code: 'corrupted_file',
+    error_message: 'Uploaded file could not be read or appears corrupted.',
+  },
 }
 
 function asGetResult(result: unknown): Awaited<ReturnType<typeof apiClient.GET>> {
@@ -891,5 +995,747 @@ describe('UploadPage (/upload)', () => {
       },
       { timeout: 1500 },
     )
+  })
+
+  it('polls actively processing batches every 5s and stops automatically once all batches settle', async () => {
+    vi.useFakeTimers()
+    try {
+      let pollCallCount = 0
+      vi.spyOn(apiClient, 'GET').mockImplementation(async (path) => {
+        if (path === '/api/v1/auth/me') {
+          return asGetResult({
+            data: LAB_TECH_USER,
+            error: undefined,
+            response: new Response(null, { status: 200 }),
+          })
+        }
+        pollCallCount += 1
+        if (pollCallCount === 1) {
+          return asGetResult({
+            data: {
+              ...EMPTY_BATCHES_PAGE,
+              items: [SAMPLE_BATCH_UPLOADED],
+              total: 1,
+              counts: { ...EMPTY_BATCHES_PAGE.counts, all: 1, uploaded: 1 },
+            },
+            error: undefined,
+            response: new Response(null, { status: 200 }),
+          })
+        }
+        if (pollCallCount === 2) {
+          return asGetResult({
+            data: {
+              ...EMPTY_BATCHES_PAGE,
+              items: [{ ...SAMPLE_BATCH_UPLOADED, status: 'parsing' }],
+              total: 1,
+              counts: { ...EMPTY_BATCHES_PAGE.counts, all: 1, parsing: 1 },
+            },
+            error: undefined,
+            response: new Response(null, { status: 200 }),
+          })
+        }
+        return asGetResult({
+          data: {
+            ...EMPTY_BATCHES_PAGE,
+            items: [
+              {
+                ...SAMPLE_BATCH_UPLOADED,
+                status: 'scrubbed',
+                scrub_summary: {
+                  parser_used: 'csv',
+                  ocr_used: false,
+                  total_redactions: 9,
+                  error_code: null,
+                },
+              },
+            ],
+            total: 1,
+            counts: { ...EMPTY_BATCHES_PAGE.counts, all: 1, scrubbed: 1 },
+          },
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        })
+      })
+
+      renderUploadPage()
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(screen.getByText('weekly_amr_w51.csv')).toBeInTheDocument()
+      expect(pollCallCount).toBe(1)
+      expect(
+        screen.getByText(/Auto-updating every 5 seconds while uploaded reports are parsing/i),
+      ).toBeInTheDocument()
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ACTIVE_BATCH_POLL_INTERVAL_MS)
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1)
+      })
+      expect(pollCallCount).toBe(2)
+      const rowDuringParsing = screen.getByText('weekly_amr_w51.csv').closest('tr') as HTMLElement
+      expect(within(rowDuringParsing).getByText('Parsing')).toBeInTheDocument()
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ACTIVE_BATCH_POLL_INTERVAL_MS)
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1)
+      })
+      expect(pollCallCount).toBe(3)
+      const settledRow = screen.getByText('weekly_amr_w51.csv').closest('tr') as HTMLElement
+      expect(within(settledRow).getByText('Scrubbed')).toBeInTheDocument()
+      expect(within(settledRow).getByText('CSV Parser • 9 redactions')).toBeInTheDocument()
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ACTIVE_BATCH_POLL_INTERVAL_MS * 3)
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1)
+      })
+      expect(pollCallCount).toBe(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('opens count-only Processing & Privacy Summary modal without rendering raw PII or scrubbed_text', async () => {
+    const getSpy = vi.spyOn(apiClient, 'GET').mockImplementation(async (path) => {
+      if (path === '/api/v1/auth/me') {
+        return asGetResult({
+          data: LAB_TECH_USER,
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        })
+      }
+      if (path === '/api/v1/uploads/batches/{batch_id}') {
+        return asGetResult({
+          data: {
+            ...SAMPLE_SCRUBBED_DETAIL,
+            scrubbed_text: 'SYNTHETIC_INTERNAL_TEXT_MUST_NEVER_RENDER Juma Mwakalinga +255712000111',
+          },
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        })
+      }
+      return asGetResult({
+        data: {
+          ...EMPTY_BATCHES_PAGE,
+          items: [SAMPLE_BATCH_SCRUBBED],
+          total: 1,
+          counts: { ...EMPTY_BATCHES_PAGE.counts, all: 1, scrubbed: 1 },
+        },
+        error: undefined,
+        response: new Response(null, { status: 200 }),
+      })
+    })
+
+    const user = userEvent.setup()
+    renderUploadPage()
+
+    expect(await screen.findByText('sw_scanned_report.pdf')).toBeInTheDocument()
+    expect(screen.getByText('Scanned PDF (OCR) • 12 redactions')).toBeInTheDocument()
+
+    const scrubbedRow = screen.getByText('sw_scanned_report.pdf').closest('tr') as HTMLElement
+    expect(
+      within(scrubbedRow).queryByRole('button', { name: 'Retry Processing' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(within(scrubbedRow).getByRole('button', { name: 'Privacy Summary' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Processing & Privacy Summary' })
+    expect(getSpy).toHaveBeenCalledWith(
+      '/api/v1/uploads/batches/{batch_id}',
+      expect.objectContaining({
+        params: { path: { batch_id: SAMPLE_BATCH_SCRUBBED.id } },
+      }),
+    )
+
+    expect(await within(dialog).findByText('Scanned PDF (OCR)')).toBeInTheDocument()
+    expect(within(dialog).getByText('Tesseract (EN + SW)')).toBeInTheDocument()
+    expect(within(dialog).getByText('Total Redactions')).toBeInTheDocument()
+    expect(within(dialog).getByText('12')).toBeInTheDocument()
+    expect(within(dialog).getByText('Lab IDs Hashed')).toBeInTheDocument()
+    expect(within(dialog).getByText('Person')).toBeInTheDocument()
+    expect(within(dialog).getByText('Phone')).toBeInTheDocument()
+    expect(within(dialog).getByText('Lab Number')).toBeInTheDocument()
+    expect(within(dialog).getByText('Email')).toBeInTheDocument()
+    expect(within(dialog).getByText('ID Number')).toBeInTheDocument()
+    expect(within(dialog).getByText('Address')).toBeInTheDocument()
+
+    expect(dialog.textContent).not.toContain('SYNTHETIC_INTERNAL_TEXT_MUST_NEVER_RENDER')
+    expect(dialog.textContent).not.toContain('Juma Mwakalinga')
+    expect(dialog.textContent).not.toContain('+255712000111')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('shows sanitized failure details in modal and retries failed batch cleanly with toast & refresh', async () => {
+    let reprocessed = false
+    vi.spyOn(apiClient, 'GET').mockImplementation(async (path) => {
+      if (path === '/api/v1/auth/me') {
+        return asGetResult({
+          data: LAB_TECH_USER,
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        })
+      }
+      if (path === '/api/v1/uploads/batches/{batch_id}') {
+        return asGetResult({
+          data: reprocessed
+            ? {
+                ...SAMPLE_FAILED_DETAIL,
+                upload_state: 'completed',
+                status: 'uploaded',
+                scrub_summary: null,
+                scrub_report_json: null,
+              }
+            : SAMPLE_FAILED_DETAIL,
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        })
+      }
+      return asGetResult({
+        data: {
+          ...EMPTY_BATCHES_PAGE,
+          items: [
+            reprocessed
+              ? {
+                  ...SAMPLE_BATCH_FAILED,
+                  upload_state: 'completed',
+                  status: 'uploaded',
+                  scrub_summary: null,
+                }
+              : SAMPLE_BATCH_FAILED,
+          ],
+          total: 1,
+          counts: {
+            ...EMPTY_BATCHES_PAGE.counts,
+            all: 1,
+            failed: reprocessed ? 0 : 1,
+            uploaded: reprocessed ? 1 : 0,
+          },
+        },
+        error: undefined,
+        response: new Response(null, { status: 200 }),
+      })
+    })
+
+    let resolveReprocess!: (value: Awaited<ReturnType<typeof apiClient.POST>>) => void
+    const pendingReprocess = new Promise<Awaited<ReturnType<typeof apiClient.POST>>>((resolve) => {
+      resolveReprocess = resolve
+    })
+    const postSpy = vi.spyOn(apiClient, 'POST').mockImplementation(async () => pendingReprocess)
+
+    const user = userEvent.setup()
+    renderUploadPage()
+
+    expect(await screen.findByText('corrupt_scan.pdf')).toBeInTheDocument()
+    const failedRow = screen.getByText('corrupt_scan.pdf').closest('tr') as HTMLElement
+    expect(within(failedRow).getByText('Failed')).toBeInTheDocument()
+    expect(within(failedRow).getByText('corrupted file')).toBeInTheDocument()
+
+    await user.click(within(failedRow).getByRole('button', { name: 'Privacy Summary' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Processing & Privacy Summary' })
+    expect(
+      await within(dialog).findByText('Uploaded file could not be read or appears corrupted.'),
+    ).toBeInTheDocument()
+    expect(within(dialog).getByText('corrupted_file')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Retry Processing' }))
+    expect(within(dialog).getByRole('button', { name: 'Retrying…' })).toBeDisabled()
+    expect(postSpy).toHaveBeenCalledWith(
+      '/api/v1/uploads/batches/{batch_id}/reprocess',
+      expect.objectContaining({
+        params: { path: { batch_id: SAMPLE_BATCH_FAILED.id } },
+      }),
+    )
+
+    reprocessed = true
+    await act(async () => {
+      resolveReprocess(
+        asPostResult({
+          data: {
+            ...SAMPLE_BATCH_FAILED,
+            upload_state: 'completed',
+            status: 'uploaded',
+            scrub_summary: null,
+          },
+          error: undefined,
+          response: new Response(null, { status: 202 }),
+        }),
+      )
+    })
+
+    expect(
+      await screen.findByText(
+        'Batch queued for reprocessing. Live status updates will refresh automatically.',
+      ),
+    ).toBeInTheDocument()
+
+    await waitFor(() => {
+      const table = screen.getByRole('table')
+      const updatedRow = within(table).getByText('corrupt_scan.pdf').closest('tr') as HTMLElement
+      expect(within(updatedRow).getByText('Uploaded')).toBeInTheDocument()
+      expect(within(dialog).getByText('Uploaded', { selector: '.status-badge' })).toBeInTheDocument()
+      expect(
+        within(dialog).getByText(/Queued for server-side parsing and PII scrubbing/i),
+      ).toBeInTheDocument()
+    })
+  })
+
+  it('polls inside the open Privacy Summary modal while processing and handles detail fetch errors', async () => {
+    vi.useFakeTimers()
+    try {
+      let detailCalls = 0
+      vi.spyOn(apiClient, 'GET').mockImplementation(async (path) => {
+        if (path === '/api/v1/auth/me') {
+          return asGetResult({
+            data: LAB_TECH_USER,
+            error: undefined,
+            response: new Response(null, { status: 200 }),
+          })
+        }
+        if (path === '/api/v1/uploads/batches/{batch_id}') {
+          detailCalls += 1
+          if (detailCalls === 1) {
+            return asGetResult({
+              data: undefined,
+              error: { detail: 'Temporary summary fetch error.' },
+              response: new Response(null, { status: 503 }),
+            })
+          }
+          if (detailCalls === 2) {
+            return asGetResult({
+              data: {
+                ...SAMPLE_BATCH_UPLOADED,
+                status: 'parsing',
+                scrub_report_json: null,
+              } satisfies UploadBatchDetailResponse,
+              error: undefined,
+              response: new Response(null, { status: 200 }),
+            })
+          }
+          return asGetResult({
+            data: {
+              ...SAMPLE_SCRUBBED_DETAIL,
+              id: SAMPLE_BATCH_UPLOADED.id,
+              original_filename: SAMPLE_BATCH_UPLOADED.original_filename,
+            },
+            error: undefined,
+            response: new Response(null, { status: 200 }),
+          })
+        }
+        return asGetResult({
+          data: {
+            ...EMPTY_BATCHES_PAGE,
+            items: [{ ...SAMPLE_BATCH_UPLOADED, status: 'scrubbed' }],
+            total: 1,
+            counts: { ...EMPTY_BATCHES_PAGE.counts, all: 1, scrubbed: 1 },
+          },
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        })
+      })
+
+      renderUploadPage()
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      const row = within(screen.getByRole('table'))
+        .getByText('weekly_amr_w51.csv')
+        .closest('tr') as HTMLElement
+      fireEvent.click(within(row).getByRole('button', { name: 'Privacy Summary' }))
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      const dialog = screen.getByRole('dialog', { name: 'Processing & Privacy Summary' })
+      expect(within(dialog).getByRole('alert')).toHaveTextContent('Temporary summary fetch error.')
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Reload summary' }))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(detailCalls).toBe(2)
+      expect(within(dialog).getByText(/Server is currently parsing/i)).toBeInTheDocument()
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ACTIVE_BATCH_POLL_INTERVAL_MS)
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1)
+      })
+      expect(detailCalls).toBe(3)
+      expect(within(dialog).getByText('De-Identification Summary')).toBeInTheDocument()
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ACTIVE_BATCH_POLL_INTERVAL_MS * 3)
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1)
+      })
+      expect(detailCalls).toBe(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('surfaces error toast when retry processing fails and hides retry for cross-facility backup batches', async () => {
+    const crossFacilityFailedBatch: UploadBatchResponse = {
+      ...SAMPLE_BATCH_FAILED,
+      id: 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
+      facility_id: '99999999-9999-9999-9999-999999999999',
+      original_filename: 'backup_facility_failed.pdf',
+    }
+
+    vi.spyOn(apiClient, 'GET').mockImplementation(async (path) => {
+      if (path === '/api/v1/auth/me') {
+        return asGetResult({
+          data: { ...LAB_TECH_USER, role_key: 'lab_supervisor', role_name: 'Lab Supervisor' },
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        })
+      }
+      if (path === '/api/v1/uploads/batches/{batch_id}') {
+        return asGetResult({
+          data: {
+            ...SAMPLE_FAILED_DETAIL,
+            ...crossFacilityFailedBatch,
+          },
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        })
+      }
+      return asGetResult({
+        data: {
+          ...EMPTY_BATCHES_PAGE,
+          items: [SAMPLE_BATCH_FAILED, crossFacilityFailedBatch],
+          total: 2,
+          counts: { ...EMPTY_BATCHES_PAGE.counts, all: 2, failed: 2 },
+        },
+        error: undefined,
+        response: new Response(null, { status: 200 }),
+      })
+    })
+
+    vi.spyOn(apiClient, 'POST').mockResolvedValue(
+      asPostResult({
+        data: undefined,
+        error: { detail: 'Cannot reprocess batch without an encrypted uploaded file.' },
+        response: new Response(null, { status: 400 }),
+      }),
+    )
+
+    const user = userEvent.setup()
+    renderUploadPage()
+
+    expect(await screen.findByText('corrupt_scan.pdf')).toBeInTheDocument()
+    expect(screen.getByText('backup_facility_failed.pdf')).toBeInTheDocument()
+
+    const backupRow = screen.getByText('backup_facility_failed.pdf').closest('tr') as HTMLElement
+    expect(
+      within(backupRow).queryByRole('button', { name: 'Retry Processing' }),
+    ).not.toBeInTheDocument()
+    await user.click(within(backupRow).getByRole('button', { name: 'Privacy Summary' }))
+    const backupDialog = await screen.findByRole('dialog', { name: 'Processing & Privacy Summary' })
+    expect(
+      await within(backupDialog).findByText('Uploaded file could not be read or appears corrupted.'),
+    ).toBeInTheDocument()
+    expect(
+      within(backupDialog).queryByRole('button', { name: 'Retry Processing' }),
+    ).not.toBeInTheDocument()
+    await user.click(within(backupDialog).getByRole('button', { name: 'Close' }))
+
+    const ownRow = screen.getByText('corrupt_scan.pdf').closest('tr') as HTMLElement
+    await user.click(within(ownRow).getByRole('button', { name: 'Retry Processing' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Cannot reprocess batch without an encrypted uploaded file.',
+    )
+    expect(within(ownRow).getByRole('button', { name: 'Retry Processing' })).toBeEnabled()
+  })
+
+  it('locks modal dismissal during retry and refreshes filtered table counts when modal settles', async () => {
+    vi.useFakeTimers()
+    try {
+      let stage: 'failed' | 'uploaded' | 'parsing' | 'scrubbed' = 'failed'
+      let detailFetchesAfterRetry = 0
+
+      vi.spyOn(apiClient, 'GET').mockImplementation(async (path, options) => {
+        if (path === '/api/v1/auth/me') {
+          return asGetResult({
+            data: LAB_TECH_USER,
+            error: undefined,
+            response: new Response(null, { status: 200 }),
+          })
+        }
+        if (path === '/api/v1/uploads/batches/{batch_id}') {
+          if (stage !== 'failed') {
+            detailFetchesAfterRetry += 1
+            if (detailFetchesAfterRetry === 2) {
+              stage = 'parsing'
+            } else if (detailFetchesAfterRetry >= 3) {
+              stage = 'scrubbed'
+            }
+          }
+          if (stage === 'failed') {
+            return asGetResult({
+              data: SAMPLE_FAILED_DETAIL,
+              error: undefined,
+              response: new Response(null, { status: 200 }),
+            })
+          }
+          if (stage === 'uploaded' || stage === 'parsing') {
+            return asGetResult({
+              data: {
+                ...SAMPLE_FAILED_DETAIL,
+                upload_state: 'completed',
+                status: stage,
+                scrub_summary: null,
+                scrub_report_json: null,
+              },
+              error: undefined,
+              response: new Response(null, { status: 200 }),
+            })
+          }
+          return asGetResult({
+            data: {
+              ...SAMPLE_SCRUBBED_DETAIL,
+              id: SAMPLE_BATCH_FAILED.id,
+              original_filename: SAMPLE_BATCH_FAILED.original_filename,
+            },
+            error: undefined,
+            response: new Response(null, { status: 200 }),
+          })
+        }
+
+        const query = (
+          options as { params?: { query?: { upload_state?: string } } } | undefined
+        )?.params?.query
+        const isFailedTab = query?.upload_state === 'failed'
+        const counts = {
+          ...EMPTY_BATCHES_PAGE.counts,
+          all: 1,
+          failed: stage === 'failed' ? 1 : 0,
+          uploaded: stage === 'uploaded' ? 1 : 0,
+          parsing: stage === 'parsing' ? 1 : 0,
+          scrubbed: stage === 'scrubbed' ? 1 : 0,
+        }
+        const items =
+          stage === 'failed'
+            ? [SAMPLE_BATCH_FAILED]
+            : isFailedTab
+              ? []
+              : [
+                  {
+                    ...SAMPLE_BATCH_FAILED,
+                    upload_state: 'completed' as const,
+                    status: stage,
+                    scrub_summary: stage === 'scrubbed' ? SAMPLE_BATCH_SCRUBBED.scrub_summary : null,
+                  },
+                ]
+
+        return asGetResult({
+          data: {
+            ...EMPTY_BATCHES_PAGE,
+            items,
+            total: items.length,
+            counts,
+          },
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        })
+      })
+
+      let resolveReprocess!: (value: Awaited<ReturnType<typeof apiClient.POST>>) => void
+      const pendingReprocess = new Promise<Awaited<ReturnType<typeof apiClient.POST>>>((resolve) => {
+        resolveReprocess = resolve
+      })
+      vi.spyOn(apiClient, 'POST').mockImplementation(async () => pendingReprocess)
+
+      renderUploadPage()
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      const filterGroup = screen.getByRole('group', { name: 'Filter uploads by status' })
+      fireEvent.click(within(filterGroup).getByRole('button', { name: /Failed\s*1/i }))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      const failedRow = within(screen.getByRole('table'))
+        .getByText('corrupt_scan.pdf')
+        .closest('tr') as HTMLElement
+      fireEvent.click(within(failedRow).getByRole('button', { name: 'Privacy Summary' }))
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      const dialog = screen.getByRole('dialog', { name: 'Processing & Privacy Summary' })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Retry Processing' }))
+
+      expect(within(dialog).getByRole('button', { name: 'Close' })).toBeDisabled()
+      expect(within(dialog).getByRole('button', { name: 'Close dialog' })).toBeDisabled()
+      fireEvent.keyDown(window, { key: 'Escape' })
+      expect(screen.getByRole('dialog', { name: 'Processing & Privacy Summary' })).toBeInTheDocument()
+
+      stage = 'uploaded'
+      await act(async () => {
+        resolveReprocess(
+          asPostResult({
+            data: {
+              ...SAMPLE_BATCH_FAILED,
+              upload_state: 'completed',
+              status: 'uploaded',
+              scrub_summary: null,
+            },
+            error: undefined,
+            response: new Response(null, { status: 202 }),
+          }),
+        )
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      expect(within(dialog).getByRole('button', { name: 'Close' })).toBeEnabled()
+      expect(within(filterGroup).getByRole('button', { name: /Uploaded\s*1/i })).toBeInTheDocument()
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ACTIVE_BATCH_POLL_INTERVAL_MS)
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1)
+      })
+      expect(within(filterGroup).getByRole('button', { name: /Parsing\s*1/i })).toBeInTheDocument()
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ACTIVE_BATCH_POLL_INTERVAL_MS)
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1)
+      })
+      expect(within(dialog).getByText('De-Identification Summary')).toBeInTheDocument()
+      expect(within(filterGroup).getByRole('button', { name: /Scrubbed\s*1/i })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('shows accurate failure metadata for failed image uploads and disables cross-batch retry while busy', async () => {
+    const failedImageBatch: UploadBatchResponse = {
+      ...SAMPLE_BATCH_FAILED,
+      id: 'ffffffff-ffff-ffff-ffff-ffffffffffff',
+      original_filename: 'corrupt_photo.png',
+      content_type: 'image/png',
+      scrub_summary: {
+        parser_used: 'image_ocr',
+        ocr_used: false,
+        total_redactions: 0,
+        error_code: null,
+      },
+    }
+
+    const failedImageDetail: UploadBatchDetailResponse = {
+      ...failedImageBatch,
+      scrub_report_json: {
+        ...SAMPLE_FAILED_DETAIL.scrub_report_json!,
+        parser_used: 'image_ocr',
+        ocr_used: false,
+        ocr_engine: null,
+        error_code: 'corrupted_file',
+        error_message: 'Uploaded file could not be read or appears corrupted.',
+      },
+    }
+
+    vi.spyOn(apiClient, 'GET').mockImplementation(async (path) => {
+      if (path === '/api/v1/auth/me') {
+        return asGetResult({
+          data: LAB_TECH_USER,
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        })
+      }
+      if (path === '/api/v1/uploads/batches/{batch_id}') {
+        return asGetResult({
+          data: failedImageDetail,
+          error: undefined,
+          response: new Response(null, { status: 200 }),
+        })
+      }
+      return asGetResult({
+        data: {
+          ...EMPTY_BATCHES_PAGE,
+          items: [SAMPLE_BATCH_FAILED, failedImageBatch],
+          total: 2,
+          counts: { ...EMPTY_BATCHES_PAGE.counts, all: 2, failed: 2 },
+        },
+        error: undefined,
+        response: new Response(null, { status: 200 }),
+      })
+    })
+
+    let resolveRetry!: (value: Awaited<ReturnType<typeof apiClient.POST>>) => void
+    const pendingRetry = new Promise<Awaited<ReturnType<typeof apiClient.POST>>>((resolve) => {
+      resolveRetry = resolve
+    })
+    vi.spyOn(apiClient, 'POST').mockImplementation(async () => pendingRetry)
+
+    const user = userEvent.setup()
+    renderUploadPage()
+
+    expect(await screen.findByText('corrupt_photo.png')).toBeInTheDocument()
+    const imageRow = screen.getByText('corrupt_photo.png').closest('tr') as HTMLElement
+    expect(within(imageRow).queryByText(/Image OCR • 0 redactions/i)).not.toBeInTheDocument()
+
+    const pdfRow = screen.getByText('corrupt_scan.pdf').closest('tr') as HTMLElement
+    await user.click(within(pdfRow).getByRole('button', { name: 'Retry Processing' }))
+
+    await user.click(within(imageRow).getByRole('button', { name: 'Privacy Summary' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Processing & Privacy Summary' })
+    expect(await within(dialog).findByText('Image OCR')).toBeInTheDocument()
+    expect(within(dialog).getByText('Not run')).toBeInTheDocument()
+    expect(within(dialog).queryByText('Not required (direct text)')).not.toBeInTheDocument()
+    expect(within(dialog).getByText('Failed At')).toBeInTheDocument()
+    expect(within(dialog).queryByText('Processed')).not.toBeInTheDocument()
+
+    expect(within(dialog).getByRole('button', { name: 'Retry Processing' })).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeEnabled()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await act(async () => {
+      resolveRetry(
+        asPostResult({
+          data: {
+            ...SAMPLE_BATCH_FAILED,
+            upload_state: 'completed',
+            status: 'uploaded',
+            scrub_summary: null,
+          },
+          error: undefined,
+          response: new Response(null, { status: 202 }),
+        }),
+      )
+    })
   })
 })
